@@ -10,6 +10,7 @@ import { EstadisticasDescriptivasSeccion } from './EstadisticasDescriptivasSecci
 import { AnalisisUnivariadoSeccion } from './AnalisisUnivariadoSeccion';
 import { CorrelacionSeccion } from './CorrelacionSeccion';
 import { OutliersSeccion } from './OutliersSeccion';
+import { CalidadSeccion } from './CalidadSeccion';
 import { VariablesDelDataset } from './VariablesDelDataset';
 import { SerieDeTiempoSeccion } from './SerieDeTiempoSeccion';
 import { VariableObjetivoSeccion } from './VariableObjetivoSeccion';
@@ -43,6 +44,7 @@ const PESTANAS: Array<{ clave: Pestana; etiqueta: string; requiereDataset?: bool
   { clave: 'univariado', etiqueta: 'Análisis univariado' },
   { clave: 'correlacion', etiqueta: 'Matriz de correlación' },
   { clave: 'outliers', etiqueta: 'Valores atípicos' },
+  { clave: 'calidad', etiqueta: 'Calidad' },
   { clave: 'serie', etiqueta: 'Serie de tiempo' },
   { clave: 'objetivo', etiqueta: 'Variable objetivo', requiereDataset: true },
   { clave: 'limpieza', etiqueta: 'Valores faltantes', requiereDataset: true },
@@ -317,6 +319,9 @@ export function AnalisisDatosPage() {
             )}
             {pestanaActiva === 'correlacion' && <CorrelacionSeccion sesionId={abierto.sesionId} onReiniciar={onReiniciar} />}
             {pestanaActiva === 'outliers' && <OutliersSeccion sesionId={abierto.sesionId} onReiniciar={onReiniciar} />}
+            {pestanaActiva === 'calidad' && (
+              <CalidadSeccion sesionId={abierto.sesionId} columnas={abierto.diagnostico.columnas} onReiniciar={onReiniciar} />
+            )}
             {pestanaActiva === 'serie' && <SerieDeTiempoSeccion sesionId={abierto.sesionId} onReiniciar={onReiniciar} />}
             {pestanaActiva === 'objetivo' && datasetId && <VariableObjetivoSeccion sesionId={abierto.sesionId} onReiniciar={onReiniciar} />}
             {pestanaActiva === 'limpieza' && datasetId && (

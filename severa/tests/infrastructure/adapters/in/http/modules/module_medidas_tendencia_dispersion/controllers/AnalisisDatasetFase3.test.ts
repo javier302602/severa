@@ -369,6 +369,27 @@ describe('Rutas de Fase 4 (correlación / outliers por sesionId) — flujo real,
       expect(res.body.validacionRango.filasFueraDeRango).toEqual([{ indiceFila: 5, valor: 100 }]);
     });
 
+    test('RF-117: rangos (JSON) valida varias columnas a la vez, cada una con su rango', async () => {
+      const sesionId = await subirArchivoNumericoYObtenerSesionId(tokenA);
+      const rangos = encodeURIComponent(JSON.stringify([{ columna: 'Precio', minimo: 0, maximo: 50 }, { columna: 'Cantidad', minimo: 0, maximo: 1000 }]));
+
+      const res = await conHttps(request(app).get(`/analisis-datos/${sesionId}/calidad?rangos=${rangos}`).set('Authorization', `Bearer ${tokenA}`));
+
+      expect(res.status).toBe(200);
+      expect(res.body.validacionesRango.map((v: { columna: string; cantidadFueraDeRango: number }) => [v.columna, v.cantidadFueraDeRango])).toEqual([
+        ['Precio', 1],
+        ['Cantidad', 0]
+      ]);
+    });
+
+    test('RF-117: rangos mal formado responde 400', async () => {
+      const sesionId = await subirArchivoNumericoYObtenerSesionId(tokenA);
+
+      const res = await conHttps(request(app).get(`/analisis-datos/${sesionId}/calidad?rangos=no-es-json`).set('Authorization', `Bearer ${tokenA}`));
+
+      expect(res.status).toBe(400);
+    });
+
     test('rangoColumna sobre una columna no numérica responde 400', async () => {
       const sesionId = await subirArchivoNumericoYObtenerSesionId(tokenA);
 

@@ -137,4 +137,23 @@ describe('AnalizarCalidadDatasetGenerico — M-15 Ronda 1', () => {
     expect(resultado.validacionRango!.columna).toBe('edad');
     expect(resultado.validacionRango!.cantidadFueraDeRango).toBe(1); // -5
   });
+  test('RF-117: con rangos, devuelve una validación por columna y valida cada una igual que rangoColumna', async () => {
+    const store = storeFalso({ ...datosDePrueba, columnas: ['id', 'nombre', 'edad', 'peso'], filas: datosDePrueba.filas.map((f, i) => ({ ...f, peso: [60, 300, 70][i] })) });
+    const useCase = new AnalizarCalidadDatasetGenerico(store);
+
+    const resultado = await useCase.ejecutar('analista-A', 'sesion-1', {
+      rangos: [
+        { columna: 'edad', minimo: 0, maximo: 120 },
+        { columna: 'peso', minimo: 1, maximo: 250 }
+      ]
+    });
+
+    expect(resultado.validacionesRango!.map((v) => [v.columna, v.cantidadFueraDeRango])).toEqual([
+      ['edad', 1],
+      ['peso', 1]
+    ]);
+    await expect(useCase.ejecutar('analista-A', 'sesion-1', { rangos: [{ columna: 'nombre', minimo: 0, maximo: 1 }] })).rejects.toThrow(
+      ColumnaDeDatasetInvalidaError
+    );
+  });
 });

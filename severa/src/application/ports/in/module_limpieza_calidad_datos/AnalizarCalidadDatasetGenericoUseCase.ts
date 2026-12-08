@@ -15,6 +15,9 @@ export interface OpcionesAnalisisCalidad {
   rangoColumna?: string;
   rangoMinimo?: number;
   rangoMaximo?: number;
+  // RF-117: un rango válido por columna, varias columnas en la misma llamada
+  // (la pantalla de Calidad). Se validan igual que rangoColumna.
+  rangos?: Array<{ columna: string; minimo: number; maximo: number }>;
 }
 
 export interface ResultadoAnalisisCalidad {
@@ -23,6 +26,8 @@ export interface ResultadoAnalisisCalidad {
   duplicados: ResultadoFilasDuplicadas;
   // Solo presente si el analista pidió rangoColumna en esta llamada.
   validacionRango?: ResultadoValidacionRango;
+  // Solo presente si vino `rangos`, en el mismo orden.
+  validacionesRango?: ResultadoValidacionRango[];
 }
 
 export interface AnalizarCalidadDatasetGenericoUseCase {

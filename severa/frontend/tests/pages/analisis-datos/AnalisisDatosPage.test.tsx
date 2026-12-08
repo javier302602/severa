@@ -104,6 +104,7 @@ describe('AnalisisDatosPage', () => {
       'Análisis univariado',
       'Matriz de correlación',
       'Valores atípicos',
+      'Calidad',
       'Serie de tiempo',
       'Variable objetivo',
       'Valores faltantes',

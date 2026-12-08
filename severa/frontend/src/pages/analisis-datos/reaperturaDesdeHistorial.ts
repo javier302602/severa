@@ -2,7 +2,7 @@
 // Análisis de Datos con el dataset (la versión exacta sobre la que se hizo el
 // análisis) y la pestaña de ese análisis, como estado de navegación.
 
-export type PestanaDeAnalisis = 'descriptivas' | 'univariado' | 'correlacion' | 'outliers' | 'serie' | 'objetivo' | 'limpieza' | 'versiones' | 'plantillas';
+export type PestanaDeAnalisis = 'descriptivas' | 'univariado' | 'correlacion' | 'outliers' | 'calidad' | 'serie' | 'objetivo' | 'limpieza' | 'versiones' | 'plantillas';
 
 export interface SolicitudDeReapertura {
   datasetId: string;

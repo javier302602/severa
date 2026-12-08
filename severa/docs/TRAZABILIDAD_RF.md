@@ -30,7 +30,7 @@ Backend nombra el caso de uso o servicio principal; test es el archivo de prueba
 | RF-20 | Sincronización mediante Conector de Fuente Externa (opcional) | Could | `SincronizarConApiNvd` | Importar dataset (link NVD) | `SincronizarConApiNvd.test.ts` | bloqueado |  |
 | RF-21 | Registro de Fecha y Fuente de Carga | Should | `ImportacionesDelCatalogo` | Importar dataset / Mis datasets | `ImportacionesDelCatalogo.test.ts` | cumple |  |
 | RF-22 | Versionado de Datasets Cargados | Could | `SeriesDeDatasets` | Mis datasets / Importar dataset | `SeriesDeDatasets.test.ts` | cumple |  |
-| RF-23 | Eliminación de Registros Duplicados | Must | `AnalizarCalidadDatasetGenerico` | — | `AnalizarCalidadDatasetGenerico.test.ts` | parcial | Catálogo: el CVE es único. Genérico: GET /calidad detecta duplicados por columnas clave, sin pantalla. |
+| RF-23 | Eliminación de Registros Duplicados | Must | `AnalizarCalidadDatasetGenerico` | Análisis de Datos › Calidad (duplicados por columnas clave, marcados) | `CalidadSeccion.test.tsx` | cumple | Catálogo: el CVE es único. Genérico: se marcan, nunca se borran. |
 | RF-24 | Exportación del Dataset Validado | Should | `ExportarDatasetValidado` | Catálogo / Mis datasets | `ExportarDatasetValidado.test.ts` | cumple |  |
 | RF-25 | Visualización de Ficha de Registro | Must | `ConsultarVulnerabilidadPorCVE` | Detalle de vulnerabilidad | `ConsultarVulnerabilidadPorCVE.test.ts` | cumple |  |
 | RF-26 | Búsqueda por Identificador Único | Must | `ConsultarVulnerabilidadPorCVE` | Catálogo / Búsqueda | `ConsultarVulnerabilidadPorCVE.test.ts` | cumple |  |
@@ -121,11 +121,11 @@ Backend nombra el caso de uso o servicio principal; test es el archivo de prueba
 | RF-111 | Corrección Manual del Tipo de Variable | Must | `CorregirTipoDeVariable` | Análisis de Datos › Variables | `CorregirTipoDeVariable.test.ts` | cumple |  |
 | RF-112 | Reporte de Perfilado de Variables | Should | `AnalizarDatasetGenerico` | Análisis de Datos / Informe | `AnalizarDatasetGenerico.test.ts` | cumple |  |
 | RF-113 | Detección de Valores Faltantes | Must | `CalidadDeDatosGenerico` | Análisis de Datos › Limpieza | `CalidadDeDatosGenerico.test.ts` | cumple |  |
-| RF-114 | Detección de Filas Incompletas | Should | `AnalizarCalidadDatasetGenerico` | — | `AnalizarCalidadDatasetGenerico.test.ts` | parcial | GET /calidad sin pantalla. |
+| RF-114 | Detección de Filas Incompletas | Should | `AnalizarCalidadDatasetGenerico` | Análisis de Datos › Calidad (umbral de filas incompletas) | `CalidadSeccion.test.tsx` | cumple |  |
 | RF-115 | Detección de Columnas Vacías o Constantes | Should | `CalidadDeDatosGenerico` | Análisis de Datos | `CalidadDeDatosGenerico.test.ts` | cumple |  |
-| RF-116 | Detección de Registros Duplicados | Must | `AnalizarCalidadDatasetGenerico` | — | `AnalizarCalidadDatasetGenerico.test.ts` | parcial | GET /calidad sin pantalla. |
-| RF-117 | Detección de Valores Inválidos o Fuera de Dominio | Should | `AnalizarCalidadDatasetGenerico` | — | `AnalizarCalidadDatasetGenerico.test.ts` | parcial | GET /calidad sin pantalla. |
-| RF-118 | Detección de Formatos Inconsistentes | Should | `AnalizarCalidadDatasetGenerico` | — | `AnalizarCalidadDatasetGenerico.test.ts` | parcial | GET /calidad sin pantalla. |
+| RF-116 | Detección de Registros Duplicados | Must | `AnalizarCalidadDatasetGenerico` | Análisis de Datos › Calidad (exactos o por columnas clave) | `CalidadSeccion.test.tsx` | cumple |  |
+| RF-117 | Detección de Valores Inválidos o Fuera de Dominio | Should | `AnalizarCalidadDatasetGenerico` | Análisis de Datos › Calidad (tipo y rango válido por columna) | `CalidadSeccion.test.tsx` | cumple |  |
+| RF-118 | Detección de Formatos Inconsistentes | Should | `AnalizarCalidadDatasetGenerico` | Análisis de Datos › Calidad (formatos, con sugerencia sin aplicar) | `CalidadSeccion.test.tsx` | cumple |  |
 | RF-119 | Detección de Valores Atípicos (Outliers) | Must | `DetectarOutliersGenerico` | Análisis de Datos › Outliers | `DetectarOutliersGenerico.test.ts` | cumple |  |
 | RF-120 | Estrategia de Tratamiento de Valores Faltantes | Must | `ProponerTratamientoDeFaltantes` | Análisis de Datos › Limpieza | `LimpiezaDeDataset.test.ts` | cumple |  |
 | RF-121 | Imputación Automática Configurable | Must | `AplicarLimpiezaDeDataset` | Análisis de Datos › Limpieza | `VersionesDeDataset.test.ts` | cumple |  |
@@ -148,4 +148,4 @@ Backend nombra el caso de uso o servicio principal; test es el archivo de prueba
 | RF-138 | Bitácora de Auditoría de Operaciones sobre Datasets | Must | `ConsultarBitacoraDeDataset` | Análisis de Datos › Versiones | `LimpiezaDeDataset.test.ts` | cumple |  |
 | RF-139 | Configuración del Criterio de Clasificación y Priorización | Must | `ConfigurarCriterioDeClasificacion` | Perfil › Escala (solo catálogo) | `ConfigurarCriterioDeClasificacion.test.ts` | parcial | Genérico: el criterio se guarda pero nada lo usa y no tiene pantalla. |
 
-**Resumen:** 118 cumplen, 10 parciales, 2 no (ambos Could), 9 bloqueados.
+**Resumen:** 123 cumplen, 5 parciales, 2 no (ambos Could), 9 bloqueados.

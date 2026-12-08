@@ -28,13 +28,32 @@ analisisDatasetCalidadRouter.get('/analisis-datos/:sesionId/calidad', async (req
   const rangoMinimo = req.query.rangoMin !== undefined ? Number(req.query.rangoMin) : undefined;
   const rangoMaximo = req.query.rangoMax !== undefined ? Number(req.query.rangoMax) : undefined;
 
+  // RF-117 (pantalla de Calidad): varios rangos a la vez, como JSON
+  // ([{"columna":"edad","minimo":0,"maximo":120}]); los nombres de columna
+  // pueden tener cualquier carácter, por eso no se usa un formato propio.
+  let rangos: Array<{ columna: string; minimo: number; maximo: number }> | undefined;
+  if (typeof req.query.rangos === 'string') {
+    try {
+      const crudos: unknown = JSON.parse(req.query.rangos);
+      if (!Array.isArray(crudos)) throw new Error();
+      rangos = crudos.map((r: { columna?: unknown; minimo?: unknown; maximo?: unknown }) => {
+        if (typeof r?.columna !== 'string') throw new Error();
+        return { columna: r.columna, minimo: Number(r.minimo), maximo: Number(r.maximo) };
+      });
+    } catch {
+      res.status(400).json({ error: '"rangos" debe ser una lista JSON de { columna, minimo, maximo }' });
+      return;
+    }
+  }
+
   try {
     const resultado = await container.analizarCalidadDatasetGenericoUseCase.ejecutar(analistaId, req.params.sesionId, {
       umbralFilaIncompleta,
       columnasClave,
       rangoColumna,
       rangoMinimo,
-      rangoMaximo
+      rangoMaximo,
+      rangos
     });
     res.json(resultado);
   } catch (error) {

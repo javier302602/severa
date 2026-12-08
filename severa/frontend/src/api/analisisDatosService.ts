@@ -36,6 +36,43 @@ export interface DiagnosticoColumna {
   // Lo que dijo la detección automática, aunque el analista lo haya corregido.
   tipoDetectado?: TipoColumnaDetallado;
   tipoCorregidoManualmente?: boolean;
+  // RF-118: variaciones de formato dentro de la columna, con la normalización
+  // que se propone (nunca se aplica sola).
+  formatoFechaInconsistente?: {
+    formatosEncontrados: Array<{ formato: 'iso' | 'dia_mes_anio' | 'date_object'; cantidad: number; ejemplo: string }>;
+    normalizacionSugerida: string;
+  };
+  formatoTextoInconsistente?: {
+    grupos: Array<{ formaNormalizada: string; variantes: Array<{ valorCrudo: string; cantidad: number }> }>;
+  };
+}
+
+// RF-114 / RF-116 / RF-117 / RF-23: GET /analisis-datos/:sesionId/calidad
+// (AnalisisDatasetCalidadController.ts). Los índices de fila empiezan en 0.
+export interface OpcionesDeCalidad {
+  umbralFilaIncompleta: number;
+  // Vacío: duplicados exactos (todas las columnas).
+  columnasClave: string[];
+  rangos: Array<{ columna: string; minimo: number; maximo: number }>;
+}
+
+export interface ValidacionDeRango {
+  columna: string;
+  minimo: number;
+  maximo: number;
+  cantidadFueraDeRango: number;
+  filasFueraDeRango: Array<{ indiceFila: number; valor: number }>;
+}
+
+export interface ResultadoDeCalidad {
+  diagnostico: DiagnosticoDeCalidad;
+  filasIncompletas: { umbralPorcentaje: number; filasIncompletas: Array<{ indiceFila: number; porcentajeFaltante: number }> };
+  duplicados: {
+    columnasClave: string[];
+    totalFilasDuplicadas: number;
+    grupos: Array<{ valoresClave: Record<string, unknown>; indicesFilas: number[] }>;
+  };
+  validacionesRango?: ValidacionDeRango[];
 }
 
 // El diagnóstico de calidad de un dataset (CalidadDeDatosGenerico).
@@ -541,6 +578,12 @@ export const analisisDatosService = {
   abrirDataset: (datasetId: string): Promise<DatasetAbierto> => httpClient.post(`/analisis-datos/${datasetId}/abrir`),
   obtenerBitacora: (datasetId: string): Promise<EntradaDeBitacora[]> => httpClient.get(`/analisis-datos/${datasetId}/bitacora`),
   exportarDataset: (datasetId: string): Promise<Blob> => httpClient.get(`/analisis-datos/${datasetId}/exportar`),
+  obtenerCalidad: (sesionId: string, opciones: OpcionesDeCalidad): Promise<ResultadoDeCalidad> =>
+    httpClient.get(`/analisis-datos/${sesionId}/calidad`, {
+      umbralFilaIncompleta: opciones.umbralFilaIncompleta,
+      columnasClave: opciones.columnasClave.length > 0 ? opciones.columnasClave.join(',') : undefined,
+      rangos: opciones.rangos.length > 0 ? JSON.stringify(opciones.rangos) : undefined
+    }),
   // RF-135: compara el archivo que sube el analista con el valor de
   // verificación (SHA-256) guardado al cargar el original.
   verificarIntegridad: (datasetId: string, archivo: File): Promise<ResultadoVerificacionIntegridad> => {

@@ -3,6 +3,7 @@ import {
   analisisDatosService,
   type DecisionDeTratamiento,
   type DestinoDeCarga,
+  type OpcionesDeCalidad,
   type TipoColumnaDetallado
 } from '../api/analisisDatosService';
 import type { OpcionesDescargaDeInforme } from '../api/formatosDeInforme';
@@ -260,5 +261,14 @@ export function useAplicarPlantilla(sesionId: string) {
 export function useVerificarIntegridad() {
   return useMutation({
     mutationFn: ({ datasetId, archivo }: { datasetId: string; archivo: File }) => analisisDatosService.verificarIntegridad(datasetId, archivo)
+  });
+}
+
+// RF-114 / RF-116 / RF-117 / RF-23: calidad con los parámetros que eligió el
+// analista. Solo detecta y marca: no cambia el dataset.
+export function useCalidadDataset(sesionId: string, opciones: OpcionesDeCalidad) {
+  return useQuery({
+    queryKey: ['analisis-datos', sesionId, 'calidad', opciones],
+    queryFn: () => analisisDatosService.obtenerCalidad(sesionId, opciones)
   });
 }

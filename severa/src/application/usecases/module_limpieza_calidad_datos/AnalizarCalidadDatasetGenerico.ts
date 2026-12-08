@@ -41,43 +41,45 @@ export class AnalizarCalidadDatasetGenerico implements AnalizarCalidadDatasetGen
     const diagnostico = analizarDataset(datos.columnas, datos.filas, datos.tiposCorregidos);
     const filasIncompletas = detectarFilasIncompletas(datos.columnas, datos.filas, umbralFilaIncompleta);
     const duplicados = detectarFilasDuplicadas(columnasClave, datos.filas);
-    const validacionRango = this.validarRangoSiCorresponde(opciones, datos.columnas, datos.filas, diagnostico);
+    const validar = (columna: string, minimo: number | undefined, maximo: number | undefined) =>
+      this.validarUnRango(columna, minimo, maximo, datos.columnas, datos.filas, diagnostico);
+    const validacionRango = opciones.rangoColumna === undefined ? undefined : validar(opciones.rangoColumna, opciones.rangoMinimo, opciones.rangoMaximo);
+    // RF-117: varias columnas, cada una con su rango (pantalla de Calidad).
+    const validacionesRango = opciones.rangos?.map((rango) => validar(rango.columna, rango.minimo, rango.maximo));
 
-    return { diagnostico, filasIncompletas, duplicados, validacionRango };
+    return { diagnostico, filasIncompletas, duplicados, validacionRango, ...(validacionesRango ? { validacionesRango } : {}) };
   }
 
-  private validarRangoSiCorresponde(
-    opciones: OpcionesAnalisisCalidad,
+  private validarUnRango(
+    columna: string,
+    minimo: number | undefined,
+    maximo: number | undefined,
     columnasDelDataset: string[],
     filas: Array<Record<string, unknown>>,
     diagnostico: ReturnType<typeof analizarDataset>
   ) {
-    if (opciones.rangoColumna === undefined) {
-      return undefined;
+    if (!columnasDelDataset.includes(columna)) {
+      throw new ColumnaDeDatasetInvalidaError(`La columna "${columna}" no existe en este dataset`);
     }
 
-    if (!columnasDelDataset.includes(opciones.rangoColumna)) {
-      throw new ColumnaDeDatasetInvalidaError(`La columna "${opciones.rangoColumna}" no existe en este dataset`);
-    }
-
-    if (opciones.rangoMinimo === undefined || opciones.rangoMaximo === undefined) {
+    if (minimo === undefined || maximo === undefined) {
       throw new Error('Debe indicar rangoMinimo y rangoMaximo junto con rangoColumna');
     }
-    if (!Number.isFinite(opciones.rangoMinimo) || !Number.isFinite(opciones.rangoMaximo)) {
+    if (!Number.isFinite(minimo) || !Number.isFinite(maximo)) {
       throw new Error('rangoMinimo y rangoMaximo deben ser números finitos');
     }
-    if (opciones.rangoMinimo > opciones.rangoMaximo) {
+    if (minimo > maximo) {
       throw new Error('rangoMinimo no puede ser mayor que rangoMaximo');
     }
 
     // RF-117: solo columnas numéricas esta ronda (decisión tomada al
     // planear) — se usa el tipo ya calculado en el mismo diagnóstico, sin
     // volver a inferirlo.
-    const columnaInfo = diagnostico.columnas.find((columna) => columna.nombre === opciones.rangoColumna);
+    const columnaInfo = diagnostico.columnas.find((info) => info.nombre === columna);
     if (!columnaInfo || columnaInfo.tipo !== 'numerica') {
-      throw new ColumnaDeDatasetInvalidaError(`La columna "${opciones.rangoColumna}" no es numérica`);
+      throw new ColumnaDeDatasetInvalidaError(`La columna "${columna}" no es numérica`);
     }
 
-    return validarRango(opciones.rangoColumna, filas, opciones.rangoMinimo, opciones.rangoMaximo);
+    return validarRango(columna, filas, minimo, maximo);
   }
 }
