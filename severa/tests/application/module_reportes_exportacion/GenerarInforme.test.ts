@@ -1,4 +1,6 @@
 import { GenerarInforme } from '../../../src/application/usecases/module_reportes_exportacion/GenerarInforme';
+import { EscalaDeClasificacion } from '../../../src/domain/shared/value-objects/EscalaDeClasificacion';
+import { EscalaDeClasificacionRepository } from '../../../src/application/ports/out/persistencia/repositorios/EscalaDeClasificacionRepository';
 import { VulnerabilidadRepository } from '../../../src/application/ports/out/persistencia/repositorios/VulnerabilidadRepository';
 import { AuditoriaRepository } from '../../../src/application/ports/out/persistencia/repositorios/AuditoriaRepository';
 import { AnalistaRepository } from '../../../src/application/ports/out/persistencia/repositorios/AnalistaRepository';
@@ -29,6 +31,15 @@ function repoFalso(vulnerabilidades: Vulnerabilidad[]): VulnerabilidadRepository
     actualizarEstado: jest.fn().mockResolvedValue(undefined),
     buscarConFiltros: jest.fn().mockResolvedValue([]),
     eliminarTodas: jest.fn().mockResolvedValue(0)
+  };
+}
+
+// RF-28 / RF-69: la escala del analista. null = no configuró ninguna (CVSS).
+function escalaRepositoryFalso(escala: EscalaDeClasificacion | null = null): EscalaDeClasificacionRepository {
+  return {
+    obtener: jest.fn().mockResolvedValue(escala),
+    guardar: jest.fn().mockResolvedValue(undefined),
+    eliminar: jest.fn().mockResolvedValue(undefined)
   };
 }
 
@@ -78,7 +89,7 @@ const scores = [10.0, 9.8, 7.8, 5.5];
 describe('GenerarInforme', () => {
   test('formato pdf: arma los datos correctos y pide el informe del pipeline CVSS en ese formato', async () => {
     const geradorDeInformes = generadorDeInformesFalso();
-    const usecase = new GenerarInforme(repoFalso(dataset), geradorDeInformes, auditoriaRepositoryFalso(), analistaRepositoryFalso());
+    const usecase = new GenerarInforme(repoFalso(dataset), geradorDeInformes, auditoriaRepositoryFalso(), analistaRepositoryFalso(), escalaRepositoryFalso());
 
     const resultado = await usecase.ejecutar('pdf', 'analista-A');
 
@@ -110,7 +121,7 @@ describe('GenerarInforme', () => {
 
   test.each(['docx', 'html', 'latex', 'xlsx'] as const)('formato %s: pasa el formato pedido tal cual al generador y devuelve su archivo', async (formato) => {
     const geradorDeInformes = generadorDeInformesFalso();
-    const usecase = new GenerarInforme(repoFalso(dataset), geradorDeInformes, auditoriaRepositoryFalso(), analistaRepositoryFalso());
+    const usecase = new GenerarInforme(repoFalso(dataset), geradorDeInformes, auditoriaRepositoryFalso(), analistaRepositoryFalso(), escalaRepositoryFalso());
 
     const resultado = await usecase.ejecutar(formato, 'analista-A');
 
@@ -120,7 +131,7 @@ describe('GenerarInforme', () => {
 
   test('RF-80: la opción de adjuntar gráficos llega al generador', async () => {
     const geradorDeInformes = generadorDeInformesFalso();
-    const usecase = new GenerarInforme(repoFalso(dataset), geradorDeInformes, auditoriaRepositoryFalso(), analistaRepositoryFalso());
+    const usecase = new GenerarInforme(repoFalso(dataset), geradorDeInformes, auditoriaRepositoryFalso(), analistaRepositoryFalso(), escalaRepositoryFalso());
 
     await usecase.ejecutar('pdf', 'analista-A', { adjuntarGraficos: true });
 
@@ -130,10 +141,67 @@ describe('GenerarInforme', () => {
   test('si el analista del token ya no existe, usa un nombre por defecto en vez de fallar', async () => {
     const geradorDeInformes = generadorDeInformesFalso();
     const analistaRepository: AnalistaRepository = { ...analistaRepositoryFalso(), buscarPorId: jest.fn().mockResolvedValue(null) };
-    const usecase = new GenerarInforme(repoFalso(dataset), geradorDeInformes, auditoriaRepositoryFalso(), analistaRepository);
+    const usecase = new GenerarInforme(repoFalso(dataset), geradorDeInformes, auditoriaRepositoryFalso(), analistaRepository, escalaRepositoryFalso());
 
     await usecase.ejecutar('pdf', 'analista-borrado');
 
     expect(geradorDeInformes.datosRecibidos[0].generadoPara).toBe('Analista SIADE');
+  });
+
+  describe('RF-28 / RF-69: clasifica con la escala del analista', () => {
+    // 8.6 y 8.9 son Alto con CVSS y Crítico con "Crítico desde 8.5"; la media
+    // (8.55) también cruza el corte.
+    const catalogo = [
+      new Vulnerabilidad('1', new IdentificadorCVE('CVE-2024-00001'), new CvssScore(8.6), 'A', new TipoAccesoValue('Sí')),
+      new Vulnerabilidad('2', new IdentificadorCVE('CVE-2024-00002'), new CvssScore(8.9), 'B', new TipoAccesoValue('No')),
+      new Vulnerabilidad('3', new IdentificadorCVE('CVE-2024-00003'), new CvssScore(9.5), 'C', new TipoAccesoValue('Sí')),
+      new Vulnerabilidad('4', new IdentificadorCVE('CVE-2024-00004'), new CvssScore(7.2), 'D', new TipoAccesoValue('No'))
+    ];
+    const critico85 = EscalaDeClasificacion.personalizada({ moderado: 4, alto: 7, critico: 8.5 });
+
+    async function datosCon(escala: EscalaDeClasificacion | null) {
+      const geradorDeInformes = generadorDeInformesFalso();
+      const escalas = escalaRepositoryFalso(escala);
+      const usecase = new GenerarInforme(repoFalso(catalogo), geradorDeInformes, auditoriaRepositoryFalso(), analistaRepositoryFalso(), escalas);
+      await usecase.ejecutar('pdf', 'analista-A');
+      expect(escalas.obtener).toHaveBeenCalledWith('analista-A');
+      return geradorDeInformes.datosRecibidos[0];
+    }
+
+    test('sin escala configurada: CVSS, y el informe lo dice', async () => {
+      const datos = await datosCon(null);
+
+      expect(datos.escalaDeClasificacion.esCvss).toBe(true);
+      expect(datos.graficos.barrasSeveridad).toEqual([
+        { etiqueta: 'Bajo', valor: 0 },
+        { etiqueta: 'Moderado', valor: 0 },
+        { etiqueta: 'Alto', valor: 3 },
+        { etiqueta: 'Crítico', valor: 1 }
+      ]);
+      expect(datos.interpretacion[0]).toContain('nivel de riesgo Alto (Escala CVSS (por defecto))');
+    });
+
+    test('con "Crítico desde 8.5": conteos, filas, ranking y nivel promedio salen de esa escala', async () => {
+      const datos = await datosCon(critico85);
+
+      expect(datos.escalaDeClasificacion.esIgualA(critico85)).toBe(true);
+      const conteos = [
+        { etiqueta: 'Bajo', valor: 0 },
+        { etiqueta: 'Moderado', valor: 0 },
+        { etiqueta: 'Alto', valor: 1 },
+        { etiqueta: 'Crítico', valor: 3 }
+      ];
+      expect(datos.graficos.barrasSeveridad).toEqual(conteos);
+      expect(datos.graficos.pastelSeveridad).toEqual(conteos);
+      expect(datos.muestraDeRegistros.primeros.map((fila) => fila.nivelDeRiesgo)).toEqual(['Crítico', 'Crítico', 'Crítico', 'Alto']);
+      expect(datos.anexoDataset.filas.map((fila) => fila.nivelDeRiesgo)).toEqual(['Crítico', 'Crítico', 'Crítico', 'Alto']);
+      const nivelDelRanking = new Map(datos.rankingUrgencia.map((entrada) => [entrada.vulnerabilidad.cve.valor, entrada.nivelDeRiesgo]));
+      expect(nivelDelRanking.get('CVE-2024-00001')).toBe('Crítico');
+      expect(nivelDelRanking.get('CVE-2024-00004')).toBe('Alto');
+      expect(datos.interpretacion[0]).toContain(
+        'nivel de riesgo Crítico (Escala personalizada: Moderado desde 4.0, Alto desde 7.0, Crítico desde 8.5)'
+      );
+      expect(datos.interpretacion[3]).toContain('Se identificaron 3 vulnerabilidad(es) de riesgo Crítico');
+    });
   });
 });

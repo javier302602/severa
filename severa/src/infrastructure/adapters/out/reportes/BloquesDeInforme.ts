@@ -44,7 +44,11 @@ export type BloqueDeInforme =
   | { tipo: 'encabezado'; nivel: 1 | 2; texto: string; saltoDePaginaAntes?: boolean }
   | { tipo: 'parrafo'; fragmentos: FragmentoDeTexto[] }
   | { tipo: 'vineta'; texto: string }
-  | { tipo: 'tabla'; encabezados: string[]; filas: string[][] }
+  // nota: una línea que la tabla necesita para leerse sola, fuera del
+  // documento (RF-28 / RF-69: con qué escala se clasificaron los niveles de
+  // riesgo). En el documento ya la dice el párrafo de al lado; la exportación
+  // a Excel (RF-79), que solo lleva las tablas, la escribe en la hoja.
+  | { tipo: 'tabla'; encabezados: string[]; filas: string[][]; nota?: string }
   // Una figura ya dibujada, en los dos formatos que los renderers necesitan:
   // svg (vectorial, para HTML) y png (para Word, LaTeX y la descarga suelta).
   // ancho/alto: tamaño de colocación en unidades del viewBox del SVG.
@@ -90,8 +94,8 @@ export function vineta(contenido: string): BloqueDeInforme {
   return { tipo: 'vineta', texto: contenido };
 }
 
-export function tabla(encabezados: string[], filas: string[][]): BloqueDeInforme {
-  return { tipo: 'tabla', encabezados, filas };
+export function tabla(encabezados: string[], filas: string[][], nota?: string): BloqueDeInforme {
+  return nota === undefined ? { tipo: 'tabla', encabezados, filas } : { tipo: 'tabla', encabezados, filas, nota };
 }
 
 export function figura(datos: Omit<BloqueFigura, 'tipo'>): BloqueDeInforme {

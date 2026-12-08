@@ -63,8 +63,8 @@ export async function generarFigurasDeInformeCvss(datos: DatosInforme): Promise<
       etiquetaEjeX: 'CVSS Score',
       etiquetaEjeY: 'Frecuencia'
     }),
-    dibujarBarras(g.barrasSeveridad, { titulo: 'Distribución por severidad', etiquetaEjeX: 'Severidad', etiquetaEjeY: 'Cantidad' }),
-    dibujarPastel(g.pastelSeveridad, { titulo: 'Composición por severidad' }),
+    dibujarBarras(g.barrasSeveridad, { titulo: 'Distribución por nivel de riesgo', etiquetaEjeX: 'Nivel de riesgo', etiquetaEjeY: 'Cantidad' }),
+    dibujarPastel(g.pastelSeveridad, { titulo: 'Composición por nivel de riesgo' }),
     dibujarBoxplot(g.boxplotCvss, { titulo: 'Boxplot de CVSS Score', etiquetaEjeY: 'CVSS Score' }),
     dibujarHistograma(g.histogramaAgrupado.bins, g.histogramaAgrupado.media, g.histogramaAgrupado.mediana, {
       titulo: 'Histograma agrupado',

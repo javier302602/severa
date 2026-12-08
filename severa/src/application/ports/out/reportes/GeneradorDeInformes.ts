@@ -3,6 +3,8 @@ import { ComparacionGrupos } from '../../../../domain/services/inferential-stati
 import { EntradaRanking } from '../../../../domain/services/classification/MotorDePriorizacion';
 import { ResumenCincoNumeros } from '../../../../domain/services/descriptive-statistics/EstadisticaDescriptiva';
 import { DatosHistogramaCvss, DatoConteo } from '../../../../domain/services/graphs/GraficosEstadisticos';
+import { EscalaDeClasificacion } from '../../../../domain/shared/value-objects/EscalaDeClasificacion';
+import type { NivelDeRiesgo } from '../../../../domain/shared/value-objects/NivelDeRiesgo';
 import { DiagnosticoColumna } from '../../../../domain/services/data-cleaning/CalidadDeDatosGenerico';
 import { ResumenColumna } from '../../../../domain/services/descriptive-statistics/EstadisticasDescriptivasGenerico';
 import { AnalisisUnivariado } from '../../../../domain/services/descriptive-statistics/AnalisisUnivariadoGenerico';
@@ -31,7 +33,9 @@ export interface FilaMuestraInforme {
   cve: string;
   software: string;
   cvssScore: number;
-  severidad: string;
+  // RF-28 / RF-69: con la escala del analista (DatosInforme.escalaDeClasificacion),
+  // no la columna `severidad` de la tabla.
+  nivelDeRiesgo: NivelDeRiesgo;
   tipoAcceso: string;
   estadoRemediacion: string;
   fechaCarga: Date;
@@ -101,6 +105,11 @@ export interface DatosInforme {
   // GenerarResumenEjecutivo a partir del analistaId del token. Fallback fijo
   // si por algún motivo el id del token ya no existe en el repositorio.
   generadoPara: string;
+  // RF-28 / RF-69: la escala con la que se clasificó todo lo que el informe
+  // muestra por nivel de riesgo (tablas, gráficos, ranking, nivel promedio).
+  // Los renderers la nombran donde aparecen niveles y no atribuyen a la
+  // especificación CVSS unos cortes que puso el analista.
+  escalaDeClasificacion: EscalaDeClasificacion;
   totalVulnerabilidades: number;
   resumenEstadistico: ResumenEstadisticoInforme;
   distribucionFrecuencias: TablaFrecuencia[];

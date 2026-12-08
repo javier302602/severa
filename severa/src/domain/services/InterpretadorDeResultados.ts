@@ -31,11 +31,12 @@ export function generarInterpretacion(
 }
 
 // RF-28 / RF-69: el nivel que corresponde al CVSS promedio, según la escala
-// del analista (la nombra la sección de metodología del informe).
+// del analista. La frase dice cuál: con otra escala, el mismo promedio cae en
+// otro nivel, y el lector no tiene por qué saber cuál se usó.
 export function interpretarSeveridadPromedio(totalVulnerabilidades: number, resumen: ResumenEstadisticoCvss, escala: EscalaDeClasificacion): string {
   const nivelPromedio = escala.clasificar(resumen.media);
   return `El CVSS promedio de las ${totalVulnerabilidades} vulnerabilidades analizadas es de ${resumen.media.toFixed(2)}, ` +
-    `lo cual corresponde a un nivel de riesgo ${nivelPromedio}. La mediana es de ${resumen.mediana.toFixed(2)}.`;
+    `lo cual corresponde a un nivel de riesgo ${nivelPromedio} (${escala.describir()}). La mediana es de ${resumen.mediana.toFixed(2)}.`;
 }
 
 // Convención estadística estándar para clasificar el coeficiente de

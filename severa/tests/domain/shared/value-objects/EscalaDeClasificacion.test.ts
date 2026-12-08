@@ -31,8 +31,8 @@ describe('EscalaDeClasificacion — RF-28 / RF-69 (Modo B)', () => {
       expect(cvss.describir()).toBe('Escala CVSS (por defecto)');
     });
 
-    test('NivelDeRiesgoValue sin escala sigue clasificando con CVSS (compatibilidad)', () => {
-      expect(NivelDeRiesgoValue.desde(new CvssScore(8.5)).valor).toBe('Alto');
+    test('NivelDeRiesgoValue clasifica con la escala que recibe (obligatoria)', () => {
+      expect(NivelDeRiesgoValue.desde(new CvssScore(8.5), EscalaDeClasificacion.CVSS).valor).toBe('Alto');
       expect(NivelDeRiesgoValue.desde(new CvssScore(8.5), EscalaDeClasificacion.personalizada({ moderado: 4, alto: 7, critico: 8.5 })).valor).toBe(
         'Crítico'
       );

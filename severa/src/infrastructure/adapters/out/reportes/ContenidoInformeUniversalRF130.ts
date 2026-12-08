@@ -43,6 +43,16 @@ import {
 import type { ContextoInformeUniversal } from './InformeUniversalRF130';
 import { encabezadoDeColumnaTipo, narrarLimpiezaRealizada, narrarTiposCorregidos, narrarVariableObjetivo } from './NarrativaDeProcedenciaDataset';
 import { formatearMomento, formatearDiaCalendario } from './FormatoDeFechasInforme';
+import {
+  ENCABEZADO_NIVEL_DE_RIESGO,
+  TITULO_SUBSECCION_ESCALA,
+  nivelSegunEscala,
+  notaDeReferenciaCvss,
+  parrafosDeEscala,
+  tablaDeRangosDeEscala,
+  textoProporcionUrgente
+} from './EscalaEnInforme';
+import type { FilaMuestraInforme } from '../../../../application/ports/out/reportes/GeneradorDeInformes';
 
 // Contenido del informe de 20 secciones (RF-130) para los dos pipelines,
 // como lista de bloques neutros (ver BloquesDeInforme.ts). Es la única copia
@@ -63,11 +73,16 @@ import { formatearMomento, formatearDiaCalendario } from './FormatoDeFechasInfor
 // DatosInformeDataset; el único punto que distingue un pipeline del otro es
 // cuerpoDeSeccion(), con chequeo de exhaustividad sobre ContextoInformeUniversal.
 
-function nivelDeRiesgoDesdeCvss(cvss: number): string {
-  if (cvss >= 9.0) return 'Crítico';
-  if (cvss >= 7.0) return 'Alto';
-  if (cvss >= 4.0) return 'Moderado';
-  return 'Bajo';
+// RF-28 / RF-69: las tablas de registros muestran el nivel de riesgo con la
+// escala del analista, y la llevan como nota para la exportación a Excel.
+const ENCABEZADOS_REGISTROS = ['CVE', 'Software', 'CVSS', ENCABEZADO_NIVEL_DE_RIESGO, 'Acceso', 'Estado'];
+
+function celdasDeRegistro(fila: FilaMuestraInforme): string[] {
+  return [fila.cve, fila.software, fila.cvssScore.toFixed(1), fila.nivelDeRiesgo, fila.tipoAcceso, fila.estadoRemediacion];
+}
+
+function tablaDeRegistros(datos: DatosInforme, filas: FilaMuestraInforme[]): BloqueDeInforme {
+  return tabla(ENCABEZADOS_REGISTROS, filas.map(celdasDeRegistro), datos.escalaDeClasificacion.leyenda());
 }
 
 // "No aplicable" (eje: ¿esta sección existe para este tipo de dataset?) — el
@@ -107,8 +122,8 @@ function seccionResumenEjecutivoCvss(datos: DatosInforme): BloqueDeInforme[] {
   return [
     texto(
       `Este informe analiza ${datos.totalVulnerabilidades} vulnerabilidad(es) registradas en SIADE para ${datos.generadoPara}. ` +
-        `La severidad promedio observada es ${r.media.toFixed(2)} en la escala CVSS, un nivel de riesgo típico ` +
-        `"${nivelDeRiesgoDesdeCvss(r.media)}".`
+        `El CVSS Score promedio observado es ${r.media.toFixed(2)}, un nivel de riesgo típico ` +
+        `${nivelSegunEscala(r.media, datos.escalaDeClasificacion)}.`
     ),
     texto(
       'Las secciones siguientes desarrollan la metodología completa, la estadística descriptiva e inferencial y las ' +
@@ -126,33 +141,29 @@ function seccionResumenEjecutivoCvss(datos: DatosInforme): BloqueDeInforme[] {
 // contiene...", "(derivada del CVSS Score)" agregado, y el título de la
 // segunda tabla alineado a "...sobre todo el conjunto".
 // ---------------------------------------------------------------------
+// RF-28 / RF-69: la escala de clasificación se describe acá, junto a la
+// primera tabla con niveles de riesgo; el resto del documento la cita.
+function bloquesDeEscala(datos: DatosInforme): BloqueDeInforme[] {
+  const rangos = tablaDeRangosDeEscala(datos.escalaDeClasificacion);
+  return [
+    subtitulo(TITULO_SUBSECCION_ESCALA),
+    ...parrafosDeEscala(datos.escalaDeClasificacion).map((parrafo) => texto(parrafo)),
+    tabla(rangos.encabezados, rangos.filas, datos.escalaDeClasificacion.leyenda())
+  ];
+}
+
 function seccionDescripcionDatasetCvss(datos: DatosInforme): BloqueDeInforme[] {
-  const encabezados = ['CVE', 'Software', 'CVSS', 'Severidad', 'Acceso', 'Estado'];
   return [
     texto(
       `El dataset analizado contiene ${datos.totalVulnerabilidades} registros, con los campos CVE, Software, CVSS ` +
-        'Score, Severidad (derivada del CVSS Score), Tipo de Vulnerabilidad, Acceso Remoto, Estado de Remediación y ' +
-        'Fecha de carga.'
+        'Score, Nivel de riesgo (calculado del CVSS Score con la escala de clasificación descrita abajo), Tipo de ' +
+        'Vulnerabilidad, Acceso Remoto, Estado de Remediación y Fecha de carga.'
     ),
+    ...bloquesDeEscala(datos),
     subtitulo('Primeros registros cargados'),
-    tabla(
-      encabezados,
-      datos.muestraDeRegistros.primeros
-        .slice(0, 10)
-        .map((fila) => [fila.cve, fila.software, fila.cvssScore.toFixed(1), fila.severidad, fila.tipoAcceso, fila.estadoRemediacion])
-    ),
+    tablaDeRegistros(datos, datos.muestraDeRegistros.primeros.slice(0, 10)),
     subtitulo('Muestra representativa (muestreo sistemático sobre todo el conjunto)'),
-    tabla(
-      encabezados,
-      datos.muestraDeRegistros.representativa.map((fila) => [
-        fila.cve,
-        fila.software,
-        fila.cvssScore.toFixed(1),
-        fila.severidad,
-        fila.tipoAcceso,
-        fila.estadoRemediacion
-      ])
-    )
+    tablaDeRegistros(datos, datos.muestraDeRegistros.representativa)
   ];
 }
 
@@ -165,7 +176,7 @@ function seccionNumeroDeRegistrosYVariablesCvss(datos: DatosInforme): BloqueDeIn
   return [
     texto(
       `${datos.totalVulnerabilidades} registro(s). El esquema es fijo, con 8 variables (campos): CVE, Software, ` +
-        'CVSS Score, Severidad, Tipo de Vulnerabilidad, Acceso Remoto, Estado de Remediación y Fecha de carga.'
+        'CVSS Score, Nivel de riesgo, Tipo de Vulnerabilidad, Acceso Remoto, Estado de Remediación y Fecha de carga.'
     )
   ];
 }
@@ -177,7 +188,7 @@ function seccionNumeroDeRegistrosYVariablesCvss(datos: DatosInforme): BloqueDeIn
 // ---------------------------------------------------------------------
 function seccionTiposDeVariablesCvss(): BloqueDeInforme[] {
   return bloquesNoAplicable(
-    'El esquema de una Vulnerabilidad es fijo y conocido de antemano (CVE, CVSS Score, Severidad, Tipo de ' +
+    'El esquema de una Vulnerabilidad es fijo y conocido de antemano (CVE, CVSS Score, Nivel de riesgo, Tipo de ' +
       'Vulnerabilidad, Acceso Remoto, Estado de Remediación, Fecha de carga) — no hay tipos de columna que ' +
       'detectar, a diferencia de un dataset genérico de columnas arbitrarias.'
   );
@@ -233,7 +244,7 @@ function seccionEstadisticaDescriptivaCvss(datos: DatosInforme): BloqueDeInforme
   return [
     subtitulo('Tendencia central'),
     texto(`Media: x̄ = Σxi / n = ${suma.toFixed(2)} / ${datos.totalVulnerabilidades} = ${r.media.toFixed(2)}`),
-    texto(`En promedio, cada vulnerabilidad tiene CVSS ${r.media.toFixed(2)}, nivel "${nivelDeRiesgoDesdeCvss(r.media)}".`),
+    texto(`En promedio, cada vulnerabilidad tiene CVSS ${r.media.toFixed(2)}, nivel ${nivelSegunEscala(r.media, datos.escalaDeClasificacion)}.`),
     texto(`Mediana: Me = ${r.mediana.toFixed(2)}`),
     texto(`Moda: ${r.moda.map((valor) => valor.toFixed(1)).join(', ')}`),
     texto(`Cuartiles: Q1 = ${r.q1.toFixed(2)}, Q3 = ${r.q3.toFixed(2)}`),
@@ -345,6 +356,7 @@ function filaResumenCincoNumeros(etiqueta: string, resumen: ResumenCincoNumeros 
 
 function construirDefinicionesGraficos(datos: DatosInforme): DefinicionGrafico[] {
   const g = datos.graficos;
+  const leyendaDeEscala = datos.escalaDeClasificacion.leyenda();
   const remotoVsLocal = datos.comparacionAccesoRemotoLocal;
 
   return [
@@ -359,28 +371,29 @@ function construirDefinicionesGraficos(datos: DatosInforme): DefinicionGrafico[]
     },
     {
       numero: 2,
-      titulo: 'Distribución por severidad (barras)',
-      objetivo: 'comparar cuántas vulnerabilidades hay en cada categoría de severidad.',
-      fundamento: 'un gráfico de barras representa la frecuencia absoluta de una variable cualitativa ordinal.',
+      titulo: 'Distribución por nivel de riesgo (barras)',
+      objetivo: 'comparar cuántas vulnerabilidades hay en cada nivel de riesgo.',
+      fundamento: `un gráfico de barras representa la frecuencia absoluta de una variable cualitativa ordinal; los niveles salen de la escala de clasificación descrita en ${REFERENCIAS_DE_SECCION_RF130.escalaDeClasificacion}.`,
       relacion: `mismos conteos usados en ${REFERENCIAS_DE_SECCION_RF130.indicadoresDePriorizacion}.`,
-      tablaDatos: tabla(['Severidad', 'Cantidad'], g.barrasSeveridad.map((item) => [item.etiqueta, String(item.valor)])),
-      analisis: interpretarBarrasNivelDeRiesgo(g.barrasSeveridad)
+      tablaDatos: tabla([ENCABEZADO_NIVEL_DE_RIESGO, 'Cantidad'], g.barrasSeveridad.map((item) => [item.etiqueta, String(item.valor)]), leyendaDeEscala),
+      analisis: `${interpretarBarrasNivelDeRiesgo(g.barrasSeveridad)} ${leyendaDeEscala}.`
     },
     {
       numero: 3,
-      titulo: 'Composición por severidad (pastel)',
-      objetivo: 'mostrar la proporción de cada categoría de severidad sobre el total.',
+      titulo: 'Composición por nivel de riesgo (pastel)',
+      objetivo: 'mostrar la proporción de cada nivel de riesgo sobre el total.',
       fundamento: 'mismos datos del Gráfico 2, expresados como porcentaje del total.',
       relacion: 'reutiliza los mismos conteos del Gráfico 2.',
       tablaDatos: tabla(
-        ['Severidad', 'Cantidad', 'Porcentaje'],
+        [ENCABEZADO_NIVEL_DE_RIESGO, 'Cantidad', 'Porcentaje'],
         g.pastelSeveridad.map((item) => {
           const total = g.pastelSeveridad.reduce((acum, x) => acum + x.valor, 0);
           const porcentaje = total === 0 ? 0 : (item.valor / total) * 100;
           return [item.etiqueta, String(item.valor), `${porcentaje.toFixed(1)}%`];
-        })
+        }),
+        leyendaDeEscala
       ),
-      analisis: interpretarPastelNivelDeRiesgo()
+      analisis: `${interpretarPastelNivelDeRiesgo()} ${leyendaDeEscala}.`
     },
     {
       numero: 4,
@@ -575,10 +588,7 @@ function seccionInterpretacionCvss(datos: DatosInforme): BloqueDeInforme[] {
 // ---------------------------------------------------------------------
 function seccionConclusionesCvss(datos: DatosInforme): BloqueDeInforme[] {
   const r = datos.resumenEstadistico;
-  const criticasYAltas = datos.graficos.barrasSeveridad
-    .filter((item) => item.etiqueta === 'Crítica' || item.etiqueta === 'Alta')
-    .reduce((total, item) => total + item.valor, 0);
-  const porcentajeUrgente = datos.totalVulnerabilidades === 0 ? 0 : (criticasYAltas / datos.totalVulnerabilidades) * 100;
+  const escala = datos.escalaDeClasificacion;
 
   return [
     texto(
@@ -587,10 +597,10 @@ function seccionConclusionesCvss(datos: DatosInforme): BloqueDeInforme[] {
     ),
     subtitulo('¿Cuál es el nivel típico de riesgo?'),
     etiquetaTipo('Descriptivo'),
-    texto(`Media CVSS = ${r.media.toFixed(2)}, mediana = ${r.mediana.toFixed(2)} — riesgo típico "${nivelDeRiesgoDesdeCvss(r.media)}".`),
+    texto(`Media CVSS = ${r.media.toFixed(2)}, mediana = ${r.mediana.toFixed(2)} — riesgo típico ${nivelSegunEscala(r.media, escala)}.`),
     subtitulo('¿Qué proporción requiere atención urgente?'),
     etiquetaTipo('Descriptivo'),
-    texto(`${criticasYAltas} de ${datos.totalVulnerabilidades} vulnerabilidades (${porcentajeUrgente.toFixed(1)}%) son Crítica o Alta.`),
+    texto(textoProporcionUrgente(datos.graficos.barrasSeveridad, datos.totalVulnerabilidades, escala)),
     subtitulo('¿Cuánto tiempo toma en promedio disponer de un parche?'),
     etiquetaTipo('Descriptivo'),
     texto(
@@ -599,8 +609,9 @@ function seccionConclusionesCvss(datos: DatosInforme): BloqueDeInforme[] {
         : `${datos.graficos.histogramaDiasParche.media.toFixed(1)} días en promedio.`
     ),
     subtitulo('Ranking de urgencia de remediación (top 10)'),
+    texto(`${escala.leyenda()}.`),
     tabla(
-      ['#', 'CVE', 'CVSS', 'Nivel de riesgo', 'Estado'],
+      ['#', 'CVE', 'CVSS', ENCABEZADO_NIVEL_DE_RIESGO, 'Estado'],
       datos.rankingUrgencia
         .slice(0, 10)
         .map((entrada) => [
@@ -609,7 +620,8 @@ function seccionConclusionesCvss(datos: DatosInforme): BloqueDeInforme[] {
           entrada.vulnerabilidad.cvssScore.valor.toFixed(1),
           entrada.nivelDeRiesgo,
           entrada.vulnerabilidad.estadoRemediacion.valor
-        ])
+        ]),
+      escala.leyenda()
     ),
     subtitulo('Limitaciones conocidas'),
     ...datos.limitacionesConocidas.map((limitacion) => vineta(limitacion))
@@ -640,6 +652,7 @@ function seccionReferenciasYAnexosCvss(datos: DatosInforme): BloqueDeInforme[] {
   return [
     subtitulo('Referencias'),
     texto('FIRST — Forum of Incident Response and Security Teams. Common Vulnerability Scoring System (CVSS), versión 3.1. https://www.first.org/cvss/'),
+    texto(notaDeReferenciaCvss(datos.escalaDeClasificacion, REFERENCIAS_DE_SECCION_RF130.escalaDeClasificacion)),
     texto('National Institute of Standards and Technology. National Vulnerability Database (NVD). https://nvd.nist.gov/'),
 
     subtitulo('Anexos'),
@@ -657,10 +670,8 @@ function seccionReferenciasYAnexosCvss(datos: DatosInforme): BloqueDeInforme[] {
           'muestreo sistemático (espaciado uniforme sobre el total, no solo los primeros casos cargados).'
         : `Se listan los ${datos.anexoDataset.filas.length} registros completos del dataset analizado.`
     ),
-    tabla(
-      ['CVE', 'Software', 'CVSS', 'Severidad', 'Acceso', 'Estado'],
-      datos.anexoDataset.filas.map((fila) => [fila.cve, fila.software, fila.cvssScore.toFixed(1), fila.severidad, fila.tipoAcceso, fila.estadoRemediacion])
-    ),
+    texto(`${datos.escalaDeClasificacion.leyenda()}.`),
+    tablaDeRegistros(datos, datos.anexoDataset.filas),
 
     subtitulo('Anexo B: Tabla sin agrupar completa'),
     texto(`Los ${datos.distribucionSinAgrupar.length} valores únicos de CVSS Score, con su frecuencia.`),

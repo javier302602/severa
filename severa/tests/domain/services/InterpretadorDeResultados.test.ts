@@ -37,7 +37,7 @@ describe('InterpretadorDeResultados', () => {
     const parrafos = generarInterpretacion(6, resumen, comparacion, ranking, EscalaDeClasificacion.CVSS);
 
     expect(parrafos).toEqual([
-      'El CVSS promedio de las 6 vulnerabilidades analizadas es de 7.50, lo cual corresponde a un nivel de riesgo Alto. La mediana es de 7.80.',
+      'El CVSS promedio de las 6 vulnerabilidades analizadas es de 7.50, lo cual corresponde a un nivel de riesgo Alto (Escala CVSS (por defecto)). La mediana es de 7.80.',
       'El coeficiente de variación es de 28.00%, lo que indica dispersión moderada en la severidad de las vulnerabilidades.',
       'Las vulnerabilidades de acceso remoto presentan, en promedio, una severidad 1.25 puntos mayor (remoto: 8.90, local: 7.65), lo que sugiere priorizar la remediación de accesos remotos.',
       'Se identificaron 2 vulnerabilidad(es) de riesgo Crítico, que según el plazo recomendado deben remediarse en un máximo de 7 días.'

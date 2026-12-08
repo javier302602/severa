@@ -19,6 +19,8 @@ export interface TablaDeInforme {
   subseccion: string | null;
   encabezados: string[];
   filas: string[][];
+  // Ver la nota del bloque 'tabla' (BloquesDeInforme.ts).
+  nota?: string;
 }
 
 // Recorre los bloques recordando bajo qué encabezados aparece cada tabla.
@@ -38,7 +40,7 @@ export function extraerTablasDeInforme(bloques: BloqueDeInforme[]): TablaDeInfor
         subseccion = bloque.texto;
       }
     } else if (bloque.tipo === 'tabla') {
-      tablas.push({ seccion, subseccion, encabezados: bloque.encabezados, filas: bloque.filas });
+      tablas.push({ seccion, subseccion, encabezados: bloque.encabezados, filas: bloque.filas, ...(bloque.nota === undefined ? {} : { nota: bloque.nota }) });
     }
   }
   return tablas;
@@ -84,6 +86,8 @@ const ESTILO_ENCABEZADO: Partial<ExcelJS.Style> = {
   alignment: { vertical: 'top', wrapText: true }
 };
 
+const ESTILO_NOTA: Partial<ExcelJS.Style> = { font: { italic: true, color: { argb: 'FF475569' } } };
+
 function ajustarAnchos(hoja: ExcelJS.Worksheet, encabezados: string[], filas: string[][]): void {
   encabezados.forEach((encabezado, indice) => {
     const masLargo = filas.reduce((maximo, fila) => Math.max(maximo, (fila[indice] ?? '').length), encabezado.length);
@@ -102,19 +106,25 @@ export async function construirExcelDeTablasDeInforme(bloques: BloqueDeInforme[]
   indice.addRow([tituloInforme]).font = { bold: true, size: 14 };
   indice.addRow([`${tablas.length} tabla(s) del informe, una por hoja.`]);
   indice.addRow([]);
-  const encabezadoIndice = indice.addRow(['Hoja', 'Sección del informe', 'Subsección', 'Filas', 'Columnas']);
+  const encabezadoIndice = indice.addRow(['Hoja', 'Sección del informe', 'Subsección', 'Filas', 'Columnas', 'Nota']);
   encabezadoIndice.eachCell((celda) => Object.assign(celda, { style: ESTILO_ENCABEZADO }));
 
   const usados = new Set<string>(['índice']);
   tablas.forEach((tabla, posicion) => {
     const nombre = nombreDeHoja(posicion + 1, tabla, usados);
     const hoja = libro.addWorksheet(nombre);
+    // La nota (RF-28 / RF-69: con qué escala se clasificaron los niveles) va
+    // arriba del encabezado, como en la exportación agrupada del catálogo: la
+    // hoja tiene que decirlo aunque se copie sin el índice.
+    if (tabla.nota !== undefined) {
+      hoja.addRow([tabla.nota]).getCell(1).style = ESTILO_NOTA;
+    }
     hoja.addRow(tabla.encabezados).eachCell((celda) => Object.assign(celda, { style: ESTILO_ENCABEZADO }));
     tabla.filas.forEach((fila) => hoja.addRow(fila.map(valorDeCelda)));
-    hoja.views = [{ state: 'frozen', ySplit: 1 }];
+    hoja.views = [{ state: 'frozen', ySplit: tabla.nota === undefined ? 1 : 2 }];
     ajustarAnchos(hoja, tabla.encabezados, tabla.filas);
 
-    const filaIndice = indice.addRow([nombre, tabla.seccion, tabla.subseccion ?? '', tabla.filas.length, tabla.encabezados.length]);
+    const filaIndice = indice.addRow([nombre, tabla.seccion, tabla.subseccion ?? '', tabla.filas.length, tabla.encabezados.length, tabla.nota ?? '']);
     // Enlace interno a la hoja: el índice sirve para navegar, no solo para leer.
     filaIndice.getCell(1).value = { text: nombre, hyperlink: `#'${nombre.replace(/'/g, "''")}'!A1` };
     filaIndice.getCell(1).font = { color: { argb: 'FF1D4ED8' }, underline: true };
@@ -125,6 +135,7 @@ export async function construirExcelDeTablasDeInforme(bloques: BloqueDeInforme[]
   indice.getColumn(3).width = 55;
   indice.getColumn(4).width = 9;
   indice.getColumn(5).width = 11;
+  indice.getColumn(6).width = 60;
 
   return Buffer.from(await libro.xlsx.writeBuffer());
 }

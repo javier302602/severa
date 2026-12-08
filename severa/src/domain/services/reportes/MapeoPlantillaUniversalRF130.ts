@@ -187,11 +187,14 @@ export interface ReferenciasDeSeccionInforme {
   distribuciones: string;
   indicadoresDePriorizacion: string;
   comparacionPorAcceso: string;
+  // RF-28 / RF-69: dónde el documento describe la escala de clasificación.
+  escalaDeClasificacion: string;
 }
 
 export const REFERENCIAS_DE_SECCION_RF130: ReferenciasDeSeccionInforme = {
   estadisticaDescriptiva: referenciaASeccionRF130(9),
   distribuciones: referenciaASeccionRF130(11),
   indicadoresDePriorizacion: referenciaASeccionRF130(18),
-  comparacionPorAcceso: referenciaASeccionRF130(14)
+  comparacionPorAcceso: referenciaASeccionRF130(14),
+  escalaDeClasificacion: referenciaASeccionRF130(3)
 };

@@ -19,7 +19,6 @@ import { generarRanking } from '../../../domain/services/classification/MotorDeP
 import { generarInterpretacion } from '../../../domain/services/InterpretadorDeResultados';
 import { calcularCorrelacionPearson } from '../../../domain/services/descriptive-statistics/Correlacion';
 import { EscalaDeClasificacion } from '../../../domain/shared/value-objects/EscalaDeClasificacion';
-import { obtenerSeveridadPorDefecto } from '../../../domain/services/classification/VariablesVulnerabilidad';
 import {
   generarDatosHistogramaCvss,
   generarDatosHistogramaAgrupado,
@@ -55,12 +54,12 @@ function resumenCincoNumerosSeguro(scores: number[]): ResumenCincoNumeros | null
   return scores.length > 0 ? calcularResumenCincoNumeros(scores) : null;
 }
 
-function aFilaMuestra(vulnerabilidad: Vulnerabilidad): FilaMuestraInforme {
+function aFilaMuestra(vulnerabilidad: Vulnerabilidad, escala: EscalaDeClasificacion): FilaMuestraInforme {
   return {
     cve: vulnerabilidad.cve.valor,
     software: vulnerabilidad.software,
     cvssScore: vulnerabilidad.cvssScore.valor,
-    severidad: obtenerSeveridadPorDefecto(vulnerabilidad.cvssScore),
+    nivelDeRiesgo: escala.clasificar(vulnerabilidad.cvssScore.valor),
     tipoAcceso: vulnerabilidad.tipoAcceso?.valor ?? 'N/A',
     estadoRemediacion: vulnerabilidad.estadoRemediacion.valor,
     fechaCarga: vulnerabilidad.fechaCarga
@@ -89,13 +88,19 @@ function muestraRepresentativa(vulnerabilidades: Vulnerabilidad[], tamano: numbe
 // GraficosEstadisticos (Fase 1: ahora también arma los datos de los 10
 // gráficos que antes solo vivían en pantalla, para incrustarlos en el
 // informe).
+//
+// RF-28 / RF-69: `escala` es la del analista (escalaVigente), y es la única
+// con la que se clasifica: tablas, gráficos por nivel, ranking y nivel
+// promedio salen de los mismos cortes que la pantalla.
 export async function recopilarDatosDeInforme(
   vulnerabilidadRepository: VulnerabilidadRepository,
   auditoriaRepository: AuditoriaRepository,
   generadoPara: string,
-  analistaId: string
+  analistaId: string,
+  escala: EscalaDeClasificacion
 ): Promise<DatosInforme> {
   const vulnerabilidades = await vulnerabilidadRepository.listar(analistaId);
+  const aFila = (vulnerabilidad: Vulnerabilidad) => aFilaMuestra(vulnerabilidad, escala);
   const scores = vulnerabilidades.map((item) => item.cvssScore.valor);
 
   const { q1, q3 } = calcularCuartiles(scores);
@@ -118,27 +123,26 @@ export async function recopilarDatosDeInforme(
   const locales = vulnerabilidades.filter((item) => item.tipoAcceso?.valor === 'Local').map((item) => item.cvssScore.valor);
   const comparacionAccesoRemotoLocal = compararGrupos(remotos, locales);
 
-  // Tanda (e) del Paso 2: escala del analista. Hasta entonces, CVSS explícito.
-  const rankingUrgencia = generarRanking(vulnerabilidades, EscalaDeClasificacion.CVSS);
+  const rankingUrgencia = generarRanking(vulnerabilidades, escala);
 
   const interpretacion = generarInterpretacion(
     vulnerabilidades.length,
     { media: resumenEstadistico.media, mediana: resumenEstadistico.mediana, coeficienteVariacion: resumenEstadistico.coeficienteVariacion },
     comparacionAccesoRemotoLocal,
     rankingUrgencia,
-    EscalaDeClasificacion.CVSS
+    escala
   );
 
   const muestraDeRegistros = {
-    primeros: vulnerabilidades.slice(0, TAMANO_MUESTRA).map(aFilaMuestra),
-    representativa: muestraRepresentativa(vulnerabilidades, TAMANO_MUESTRA).map(aFilaMuestra)
+    primeros: vulnerabilidades.slice(0, TAMANO_MUESTRA).map(aFila),
+    representativa: muestraRepresentativa(vulnerabilidades, TAMANO_MUESTRA).map(aFila)
   };
 
   const anexoDataset: AnexoDatasetInforme =
     vulnerabilidades.length <= LIMITE_ANEXO_DATASET_COMPLETO
-      ? { filas: vulnerabilidades.map(aFilaMuestra), esMuestra: false, tamanoOriginal: vulnerabilidades.length }
+      ? { filas: vulnerabilidades.map(aFila), esMuestra: false, tamanoOriginal: vulnerabilidades.length }
       : {
-          filas: muestraRepresentativa(vulnerabilidades, LIMITE_ANEXO_DATASET_COMPLETO).map(aFilaMuestra),
+          filas: muestraRepresentativa(vulnerabilidades, LIMITE_ANEXO_DATASET_COMPLETO).map(aFila),
           esMuestra: true,
           tamanoOriginal: vulnerabilidades.length
         };
@@ -181,10 +185,10 @@ export async function recopilarDatosDeInforme(
 
   const graficos = {
     histogramaCvss: generarDatosHistogramaCvss(scores),
-    // RF-28 / RF-69: el informe pasa a la escala del analista en la tanda (e)
-    // del Paso 2; hasta entonces clasifica con CVSS, explícito.
-    barrasSeveridad: contarPorNivelDeRiesgo(scores, EscalaDeClasificacion.CVSS),
-    pastelSeveridad: contarPorNivelDeRiesgo(scores, EscalaDeClasificacion.CVSS),
+    // RF-28 / RF-69: los mismos conteos que el gráfico por nivel de riesgo de
+    // la pantalla (GenerarGrafico), con la misma escala.
+    barrasSeveridad: contarPorNivelDeRiesgo(scores, escala),
+    pastelSeveridad: contarPorNivelDeRiesgo(scores, escala),
     boxplotCvss: calcularResumenCincoNumeros(scores),
     histogramaAgrupado: generarDatosHistogramaAgrupado(scores),
     boxplotPorAcceso: {
@@ -204,6 +208,7 @@ export async function recopilarDatosDeInforme(
   return {
     generadoEn: new Date(),
     generadoPara,
+    escalaDeClasificacion: escala,
     totalVulnerabilidades: vulnerabilidades.length,
     resumenEstadistico,
     distribucionFrecuencias,

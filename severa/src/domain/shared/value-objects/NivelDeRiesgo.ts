@@ -17,8 +17,9 @@ export class NivelDeRiesgoValue {
   // product owner, un CVSS de 0.0 se clasifica como "Bajo".
   //
   // RF-28/RF-69 (Modo B): los cortes salen de una EscalaDeClasificacion —
-  // la del analista, o la de CVSS si no configuró ninguna.
-  static desde(cvssScore: CvssScore, escala: EscalaDeClasificacion = EscalaDeClasificacion.CVSS): NivelDeRiesgoValue {
+  // la del analista, o la de CVSS si no configuró ninguna. Obligatoria, como
+  // en clasificar() (ClasificadorDeRiesgo.ts).
+  static desde(cvssScore: CvssScore, escala: EscalaDeClasificacion): NivelDeRiesgoValue {
     return new NivelDeRiesgoValue(escala.clasificar(cvssScore.valor));
   }
 }

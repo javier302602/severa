@@ -1,4 +1,5 @@
 import { Pool } from 'pg';
+import { EscalaDeClasificacion } from '../../src/domain/shared/value-objects/EscalaDeClasificacion';
 import { PostgresVulnerabilidadRepository } from '../../src/infrastructure/adapters/out/persistencia/repositorios/PostgresVulnerabilidadRepository';
 import { PostgresAuditoriaRepository } from '../../src/infrastructure/adapters/out/persistencia/repositorios/PostgresAuditoriaRepository';
 import { Vulnerabilidad } from '../../src/domain/entities/Vulnerabilidad';
@@ -273,8 +274,8 @@ describe('Multi-tenancy: aislamiento de datos por analista (Paso 5) — integrac
   // ------------------------------------------------------------------
   describe('Informes (recopilarDatosDeInforme)', () => {
     test('el informe de A cuenta solo sus propias vulnerabilidades y muestra su propio último import, no el de B', async () => {
-      const datosA = await recopilarDatosDeInforme(vulnerabilidadRepository, auditoriaRepository, 'Analista A', ANALISTA_A);
-      const datosB = await recopilarDatosDeInforme(vulnerabilidadRepository, auditoriaRepository, 'Analista B', ANALISTA_B);
+      const datosA = await recopilarDatosDeInforme(vulnerabilidadRepository, auditoriaRepository, 'Analista A', ANALISTA_A, EscalaDeClasificacion.CVSS);
+      const datosB = await recopilarDatosDeInforme(vulnerabilidadRepository, auditoriaRepository, 'Analista B', ANALISTA_B, EscalaDeClasificacion.CVSS);
 
       expect(datosA.totalVulnerabilidades).toBe(4);
       expect(datosB.totalVulnerabilidades).toBe(4);

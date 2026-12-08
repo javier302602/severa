@@ -1,4 +1,5 @@
 import ExcelJS from 'exceljs';
+import { EscalaDeClasificacion } from '../../../../../src/domain/shared/value-objects/EscalaDeClasificacion';
 import JSZip from 'jszip';
 import { GeneradorInformePDF } from '../../../../../src/infrastructure/adapters/out/reportes/GeneradorInformePDF';
 import { recopilarDatosDeInforme } from '../../../../../src/application/usecases/module_reportes_exportacion/RecopilarDatosDeInforme';
@@ -47,7 +48,7 @@ const FILAS = [
 async function informeCvss(): Promise<InformeSolicitado> {
   const repositorio = { listar: jest.fn().mockResolvedValue(VULNERABILIDADES), listarSoftwareDisponible: jest.fn().mockResolvedValue([]) } as unknown as VulnerabilidadRepository;
   const auditoria: AuditoriaRepository = { registrar: jest.fn(), listar: jest.fn().mockResolvedValue([]) };
-  return { pipeline: 'cvss', datos: await recopilarDatosDeInforme(repositorio, auditoria, 'Analista de Prueba', 'analista-1') };
+  return { pipeline: 'cvss', datos: await recopilarDatosDeInforme(repositorio, auditoria, 'Analista de Prueba', 'analista-1', EscalaDeClasificacion.CVSS) };
 }
 
 function informeGenerico(): InformeSolicitado {

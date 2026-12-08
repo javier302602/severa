@@ -94,12 +94,14 @@ describe('referenciaASeccionRF130 — cómo una sección cita a otra', () => {
     expect(() => referenciaASeccionRF130(21)).toThrow();
   });
 
-  test('las cuatro citas de los gráficos CVSS apuntan a secciones con contenido para CVSS (no a las de la numeración vieja de 12)', () => {
+  test('las citas de los gráficos CVSS apuntan a secciones con contenido para CVSS (no a las de la numeración vieja de 12)', () => {
     expect(REFERENCIAS_DE_SECCION_RF130).toEqual({
       estadisticaDescriptiva: 'la sección 9 (Estadística descriptiva)',
       distribuciones: 'la sección 11 (Distribuciones)',
       indicadoresDePriorizacion: 'la sección 18 (Conclusiones)',
-      comparacionPorAcceso: 'la sección 14 (Análisis inferencial)'
+      comparacionPorAcceso: 'la sección 14 (Análisis inferencial)',
+      // RF-28 / RF-69: la escala de clasificación se describe en §3.
+      escalaDeClasificacion: 'la sección 3 (Descripción del dataset)'
     });
   });
 });

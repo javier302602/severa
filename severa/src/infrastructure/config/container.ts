@@ -208,7 +208,7 @@ const historialDeAnalisis = new RegistrarEnHistorialDeAnalisis(historialAnalisis
 // para que un informe generado automáticamente por el cron quede auditado
 // (RF-95) y notificado (RF-101) igual que uno pedido a mano.
 const generarInformeConAuditoria = new GenerarInformeConAuditoria(
-  new GenerarInforme(vulnerabilidadRepository, geradorDeInformes, auditoriaRepository, analistaRepository),
+  new GenerarInforme(vulnerabilidadRepository, geradorDeInformes, auditoriaRepository, analistaRepository, escalaDeClasificacionRepository),
   auditoriaRepository,
   servicioDeNotificaciones,
   historialDeAnalisis
@@ -400,7 +400,7 @@ export const container = {
   generarInformeUseCase: generarInformeConAuditoria,
   generarResumenEjecutivoUseCase: conHistorialDelCatalogo(
     new GenerarResumenEjecutivoConAuditoria(
-      new GenerarResumenEjecutivo(vulnerabilidadRepository, geradorDeInformes, auditoriaRepository, analistaRepository),
+      new GenerarResumenEjecutivo(vulnerabilidadRepository, geradorDeInformes, auditoriaRepository, analistaRepository, escalaDeClasificacionRepository),
       auditoriaRepository,
       servicioDeNotificaciones
     ),

@@ -1,4 +1,6 @@
 import { GenerarResumenEjecutivo } from '../../../src/application/usecases/module_reportes_exportacion/GenerarResumenEjecutivo';
+import { EscalaDeClasificacion } from '../../../src/domain/shared/value-objects/EscalaDeClasificacion';
+import { EscalaDeClasificacionRepository } from '../../../src/application/ports/out/persistencia/repositorios/EscalaDeClasificacionRepository';
 import { VulnerabilidadRepository } from '../../../src/application/ports/out/persistencia/repositorios/VulnerabilidadRepository';
 import { AuditoriaRepository } from '../../../src/application/ports/out/persistencia/repositorios/AuditoriaRepository';
 import { AnalistaRepository } from '../../../src/application/ports/out/persistencia/repositorios/AnalistaRepository';
@@ -28,6 +30,15 @@ function repoFalso(vulnerabilidades: Vulnerabilidad[]): VulnerabilidadRepository
     actualizarEstado: jest.fn().mockResolvedValue(undefined),
     buscarConFiltros: jest.fn().mockResolvedValue([]),
     eliminarTodas: jest.fn().mockResolvedValue(0)
+  };
+}
+
+// RF-28 / RF-69: la escala del analista. null = no configuró ninguna (CVSS).
+function escalaRepositoryFalso(escala: EscalaDeClasificacion | null = null): EscalaDeClasificacionRepository {
+  return {
+    obtener: jest.fn().mockResolvedValue(escala),
+    guardar: jest.fn().mockResolvedValue(undefined),
+    eliminar: jest.fn().mockResolvedValue(undefined)
   };
 }
 
@@ -66,14 +77,29 @@ describe('GenerarResumenEjecutivo', () => {
       generarResumenEjecutivo: jest.fn(async (datos: DatosInforme) => { datosRecibidos = datos; return Buffer.from('resumen-falso'); })
     };
 
-    const usecase = new GenerarResumenEjecutivo(repoFalso(dataset), geradorDeInformes, auditoriaRepositoryFalso(), analistaRepositoryFalso());
+    const usecase = new GenerarResumenEjecutivo(repoFalso(dataset), geradorDeInformes, auditoriaRepositoryFalso(), analistaRepositoryFalso(), escalaRepositoryFalso());
     const resultado = await usecase.ejecutar('analista-A');
 
     expect(resultado.toString()).toBe('resumen-falso');
     expect(geradorDeInformes.generarResumenEjecutivo).toHaveBeenCalledTimes(1);
     expect(geradorDeInformes.generarInformeEnFormato).not.toHaveBeenCalled();
     expect(datosRecibidos?.totalVulnerabilidades).toBe(4);
+    // RF-28 / RF-69: sin escala configurada, la de CVSS, explícita en los datos.
+    expect(datosRecibidos?.escalaDeClasificacion.esCvss).toBe(true);
     expect(datosRecibidos?.interpretacion).toHaveLength(4);
     expect(datosRecibidos?.generadoPara).toBe('Ana Torres');
+  });
+
+  test('RF-28 / RF-69: el resumen clasifica con la escala del analista', async () => {
+    let datosRecibidos: DatosInforme | undefined;
+    const geradorDeInformes: GeneradorDeInformes = {
+      generarInformeEnFormato: jest.fn(),
+      generarResumenEjecutivo: jest.fn(async (datos: DatosInforme) => { datosRecibidos = datos; return Buffer.from('resumen-falso'); })
+    };
+    const critico85 = EscalaDeClasificacion.personalizada({ moderado: 4, alto: 7, critico: 8.5 });
+
+    await new GenerarResumenEjecutivo(repoFalso(dataset), geradorDeInformes, auditoriaRepositoryFalso(), analistaRepositoryFalso(), escalaRepositoryFalso(critico85)).ejecutar('analista-A');
+
+    expect(datosRecibidos?.escalaDeClasificacion.esIgualA(critico85)).toBe(true);
   });
 });

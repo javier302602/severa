@@ -91,7 +91,7 @@ const ETIQUETAS_SEVERIDAD_POR_DEFECTO: Record<NivelDeRiesgo, string> = {
 // se filtra usa el nivel de riesgo con la escala del analista
 // (obtenerValorCategorico con 'severidad', EscalaDeClasificacion.clasificar).
 export function obtenerSeveridadPorDefecto(cvssScore: CvssScore): string {
-  return ETIQUETAS_SEVERIDAD_POR_DEFECTO[clasificar(cvssScore).valor];
+  return ETIQUETAS_SEVERIDAD_POR_DEFECTO[clasificar(cvssScore, EscalaDeClasificacion.CVSS).valor];
 }
 
 // tipoAcceso/estadoRemediacion son campos directos de la entidad. 'severidad'

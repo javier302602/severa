@@ -6,7 +6,9 @@ import { EscalaDeClasificacion } from '../../shared/value-objects/EscalaDeClasif
 // otro módulo que necesite agrupar/etiquetar por severidad (gráficos,
 // persistencia, priorización) debe llamar a esta función en vez de
 // reimplementar los umbrales. RF-28/RF-69 (Modo B): con la escala del
-// analista; sin escala, la de CVSS.
-export function clasificar(cvssScore: CvssScore, escala: EscalaDeClasificacion = EscalaDeClasificacion.CVSS): NivelDeRiesgoValue {
+// analista. La escala es obligatoria (cierre de la tanda e del Paso 2): sin
+// valor por defecto, ningún llamador puede quedar clasificando con CVSS sin
+// decirlo; quien quiera CVSS pasa EscalaDeClasificacion.CVSS.
+export function clasificar(cvssScore: CvssScore, escala: EscalaDeClasificacion): NivelDeRiesgoValue {
   return NivelDeRiesgoValue.desde(cvssScore, escala);
 }

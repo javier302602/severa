@@ -1,4 +1,5 @@
 import PDFDocument from 'pdfkit';
+import { EscalaDeClasificacion } from '../../../../../src/domain/shared/value-objects/EscalaDeClasificacion';
 import { recopilarDatosDeInforme } from '../../../../../src/application/usecases/module_reportes_exportacion/RecopilarDatosDeInforme';
 import { recopilarDatosDeInformeDataset } from '../../../../../src/application/usecases/module_reportes_exportacion/RecopilarDatosDeInformeDataset';
 import { VulnerabilidadRepository } from '../../../../../src/application/ports/out/persistencia/repositorios/VulnerabilidadRepository';
@@ -26,7 +27,6 @@ jest.mock('../../../../../src/infrastructure/adapters/out/reportes/LayoutInforme
 // eslint-disable-next-line @typescript-eslint/no-var-requires
 const LayoutInformePdf = require('../../../../../src/infrastructure/adapters/out/reportes/LayoutInformePdf');
 import { renderizarInformeUniversal, ContextoInformeUniversal } from '../../../../../src/infrastructure/adapters/out/reportes/InformeUniversalRF130';
-import { nivelDeRiesgoDesdeCvss } from '../../../../../src/infrastructure/adapters/out/reportes/GeneradorInformePDF';
 
 // Ubica, para un número de sección RF-130 dado, el texto literal que
 // PDFKit efectivamente dibujó mientras esa sección era la "actual" — entre
@@ -110,7 +110,7 @@ const FILAS_GENERICO_TIPICO = [
 ];
 
 async function contextoCvss(): Promise<ContextoInformeUniversal> {
-  const datos = await recopilarDatosDeInforme(repositorioFalso(DATASET_CVSS_TIPICO), auditoriaFalsa(), 'Analista de Prueba', 'analista-1');
+  const datos = await recopilarDatosDeInforme(repositorioFalso(DATASET_CVSS_TIPICO), auditoriaFalsa(), 'Analista de Prueba', 'analista-1', EscalaDeClasificacion.CVSS);
   return { pipeline: 'cvss', datos };
 }
 
@@ -272,7 +272,8 @@ describe('InformeUniversalRF130 — Pasada 2-B (RF-130): secciones 4/10/11/12/13
       ]),
       auditoriaFalsa(),
       'Analista de Prueba',
-      'analista-1'
+      'analista-1',
+      EscalaDeClasificacion.CVSS
     );
 
     const buffer = await renderizarInformeUniversal({ pipeline: 'cvss', datos });
@@ -329,7 +330,9 @@ describe('InformeUniversalRF130 — Pasada 2-C (RF-130): secciones 2/17/18 (cont
     const texto = textosPorSeccion(LayoutInformePdf.nuevaSeccion as jest.Mock, spyTexto)(2).join(' | ');
 
     expect(texto).toContain(String(datos.totalVulnerabilidades));
-    expect(texto).toContain(nivelDeRiesgoDesdeCvss(datos.resumenEstadistico.media));
+    expect(texto).toContain(`"${datos.escalaDeClasificacion.clasificar(datos.resumenEstadistico.media)}"`);
+    // RF-28 / RF-69: dice con qué escala se clasificó.
+    expect(texto).toContain(datos.escalaDeClasificacion.describir());
   });
 
   test('genérico §2 Resumen ejecutivo: cita filas y columnas del dataset', async () => {

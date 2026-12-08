@@ -6,8 +6,19 @@ import {
   InformeSolicitado,
   FormatoDeInforme,
   OpcionesDeInforme,
-  ArchivoGenerado
+  ArchivoGenerado,
+  FilaMuestraInforme
 } from '../../../../application/ports/out/reportes/GeneradorDeInformes';
+import { EscalaDeClasificacion } from '../../../../domain/shared/value-objects/EscalaDeClasificacion';
+import {
+  ENCABEZADO_NIVEL_DE_RIESGO,
+  TITULO_SUBSECCION_ESCALA,
+  nivelSegunEscala,
+  notaDeReferenciaCvss,
+  parrafosDeEscala,
+  tablaDeRangosDeEscala,
+  textoProporcionUrgente
+} from './EscalaEnInforme';
 import { GeneradorInformeWord } from './GeneradorInformeWord';
 import {
   dibujarBarras,
@@ -203,7 +214,7 @@ export class GeneradorInformePDF implements GeneradorDeInformes {
       const paginaIndice = resumido ? null : reservarPaginaDeIndice(doc);
       dibujarIntroduccion(doc, datos);
       dibujarOrigenYCalidad(doc, datos);
-      if (!resumido) dibujarMetodologia(doc);
+      if (!resumido) dibujarMetodologia(doc, datos);
       dibujarOrganizacionDeDatos(doc, datos, resumido);
       dibujarTendenciaCentral(doc, datos);
       dibujarVariabilidad(doc, datos);
@@ -212,7 +223,7 @@ export class GeneradorInformePDF implements GeneradorDeInformes {
       dibujarAplicacionPractica(doc, datos, resumido);
       dibujarConclusiones(doc, datos);
       if (!resumido) {
-        dibujarReferencias(doc);
+        dibujarReferencias(doc, datos);
         dibujarAnexos(doc, datos);
       }
 
@@ -283,7 +294,7 @@ function dibujarOrigenYCalidad(doc: PDFKit.PDFDocument, datos: DatosInforme): vo
 // de tesis, que no tienen equivalente en un informe generado por software).
 // ---------------------------------------------------------------------
 
-function dibujarMetodologia(doc: PDFKit.PDFDocument): void {
+function dibujarMetodologia(doc: PDFKit.PDFDocument, datos: DatosInforme): void {
   nuevaSeccion(doc, '3', 'Metodología');
   parrafo(
     doc,
@@ -301,6 +312,9 @@ function dibujarMetodologia(doc: PDFKit.PDFDocument): void {
     doc.font('Times-Roman').fillColor('#334155').text(uso);
   });
   doc.moveDown(0.4);
+  // RF-28 / RF-69: en el resumen ejecutivo (sin Metodología) la escala se
+  // describe en Organización de los datos; acá se nombra y se remite allá.
+  parrafo(doc, `Niveles de riesgo: ${datos.escalaDeClasificacion.describir()} (detalle en la sección 4).`);
 }
 
 // ---------------------------------------------------------------------
@@ -309,43 +323,48 @@ function dibujarMetodologia(doc: PDFKit.PDFDocument): void {
 // N y una muestra representativa por muestreo sistemático.
 // ---------------------------------------------------------------------
 
+// RF-28 / RF-69: tablas de registros con el nivel de riesgo de la escala del
+// analista. Exportadas para InformeUniversalRF130.ts (mismas columnas).
+export const ENCABEZADOS_REGISTROS_PDF = ['CVE', 'Software', 'CVSS', ENCABEZADO_NIVEL_DE_RIESGO, 'Acceso', 'Estado'];
+// "Nivel de riesgo" mide 50 pt en Times-Bold 8: con 60 pt de columna (52
+// útiles) entra en una línea; se le sacan 5 pt a Software, que tiene de sobra.
+export const ANCHOS_REGISTROS_PDF = [90, 135, 40, 60, 55, 70];
+
+export function celdasDeRegistroPdf(fila: FilaMuestraInforme): string[] {
+  return [fila.cve, fila.software, fila.cvssScore.toFixed(1), fila.nivelDeRiesgo, fila.tipoAcceso, fila.estadoRemediacion];
+}
+
+// La escala de clasificación: qué es un nivel de riesgo en este informe, de
+// dónde salen los cortes y la tabla de rangos. Exportada para
+// InformeUniversalRF130.ts (§3).
+export function dibujarEscalaDeClasificacion(doc: PDFKit.PDFDocument, escala: EscalaDeClasificacion): void {
+  subseccion(doc, TITULO_SUBSECCION_ESCALA);
+  parrafosDeEscala(escala).forEach((texto) => parrafo(doc, texto));
+  const rangos = tablaDeRangosDeEscala(escala);
+  dibujarTabla(doc, rangos.encabezados, rangos.filas, [120, 150, 150]);
+}
+
 function dibujarOrganizacionDeDatos(doc: PDFKit.PDFDocument, datos: DatosInforme, resumido: boolean): void {
   nuevaSeccion(doc, '4', 'Organización de los datos');
   parrafo(
     doc,
     `El dataset analizado contiene ${datos.totalVulnerabilidades} registros, con los campos CVE, Software, CVSS ` +
-      'Score, Severidad (derivada del CVSS Score), Tipo de Vulnerabilidad, Acceso Remoto, Estado de Remediación y ' +
-      'Fecha de carga.'
+      'Score, Nivel de riesgo (calculado del CVSS Score con la escala de clasificación descrita abajo), Tipo de ' +
+      'Vulnerabilidad, Acceso Remoto, Estado de Remediación y Fecha de carga.'
   );
-
-  const encabezados = ['CVE', 'Software', 'CVSS', 'Severidad', 'Acceso', 'Estado'];
-  const anchos = [90, 140, 40, 55, 55, 70];
+  dibujarEscalaDeClasificacion(doc, datos.escalaDeClasificacion);
 
   subseccion(doc, 'Primeros registros cargados');
   dibujarTabla(
     doc,
-    encabezados,
-    datos.muestraDeRegistros.primeros
-      .slice(0, resumido ? 5 : 10)
-      .map((fila) => [fila.cve, fila.software, fila.cvssScore.toFixed(1), fila.severidad, fila.tipoAcceso, fila.estadoRemediacion]),
-    anchos
+    ENCABEZADOS_REGISTROS_PDF,
+    datos.muestraDeRegistros.primeros.slice(0, resumido ? 5 : 10).map(celdasDeRegistroPdf),
+    ANCHOS_REGISTROS_PDF
   );
 
   if (!resumido) {
     subseccion(doc, 'Muestra representativa (muestreo sistemático sobre todo el conjunto)');
-    dibujarTabla(
-      doc,
-      encabezados,
-      datos.muestraDeRegistros.representativa.map((fila) => [
-        fila.cve,
-        fila.software,
-        fila.cvssScore.toFixed(1),
-        fila.severidad,
-        fila.tipoAcceso,
-        fila.estadoRemediacion
-      ]),
-      anchos
-    );
+    dibujarTabla(doc, ENCABEZADOS_REGISTROS_PDF, datos.muestraDeRegistros.representativa.map(celdasDeRegistroPdf), ANCHOS_REGISTROS_PDF);
   }
 }
 
@@ -355,17 +374,6 @@ function dibujarOrganizacionDeDatos(doc: PDFKit.PDFDocument, datos: DatosInforme
 // exigía el .qmd, aplicado a los mismos números que antes solo se imprimían
 // como 8 líneas planas.
 // ---------------------------------------------------------------------
-
-// Exportada (M-10 Ronda 2, Pasada 2-A): InformeUniversalRF130.ts la reusa
-// tal cual para la sección "Estadística descriptiva" del pipeline CVSS —
-// mismo motivo que las otras 3 exportaciones de este archivo, evitar una
-// segunda copia de la misma regla.
-export function nivelDeRiesgoDesdeCvss(cvss: number): string {
-  if (cvss >= 9.0) return 'Crítico';
-  if (cvss >= 7.0) return 'Alto';
-  if (cvss >= 4.0) return 'Moderado';
-  return 'Bajo';
-}
 
 function dibujarTendenciaCentral(doc: PDFKit.PDFDocument, datos: DatosInforme): void {
   const r = datos.resumenEstadistico;
@@ -384,7 +392,7 @@ function dibujarTendenciaCentral(doc: PDFKit.PDFDocument, datos: DatosInforme): 
   parrafo(
     doc,
     `En promedio, cada vulnerabilidad analizada tiene una puntuación CVSS de ${r.media.toFixed(2)}, un nivel que ` +
-      `corresponde a riesgo "${nivelDeRiesgoDesdeCvss(r.media)}" según la escala CVSS.`
+      `corresponde a riesgo ${nivelSegunEscala(r.media, datos.escalaDeClasificacion)}.`
   );
 
   subseccion(doc, 'Mediana');
@@ -563,7 +571,8 @@ const REFERENCIAS_DE_SECCION_INFORME_CLASICO: ReferenciasDeSeccionInforme = {
   estadisticaDescriptiva: 'la sección 5',
   distribuciones: 'la sección 7',
   indicadoresDePriorizacion: 'la sección de Aplicación práctica',
-  comparacionPorAcceso: 'la Comparación acceso remoto/local'
+  comparacionPorAcceso: 'la Comparación acceso remoto/local',
+  escalaDeClasificacion: 'la sección 4'
 };
 
 export function construirDefinicionesGraficos(
@@ -573,6 +582,7 @@ export function construirDefinicionesGraficos(
   const g = datos.graficos;
   const r = datos.resumenEstadistico;
   const remotoVsLocal = datos.comparacionAccesoRemotoLocal;
+  const leyendaDeEscala = datos.escalaDeClasificacion.leyenda();
 
   return [
     {
@@ -587,23 +597,23 @@ export function construirDefinicionesGraficos(
     },
     {
       numero: 2,
-      titulo: 'Distribución por severidad (barras)',
+      titulo: 'Distribución por nivel de riesgo (barras)',
       tipo: 'Descriptivo',
-      objetivo: 'comparar cuántas vulnerabilidades hay en cada categoría de severidad.',
-      fundamento: 'un gráfico de barras representa la frecuencia absoluta de una variable cualitativa ordinal.',
-      relacion: `los conteos son los mismos usados para calcular el porcentaje "Crítica+Alta" de ${referencias.indicadoresDePriorizacion}.`,
-      dibujar: (d) => (d.y = dibujarBarras(d, g.barrasSeveridad, { titulo: 'Gráfico 2: Distribución por severidad', etiquetaEjeX: 'Severidad', etiquetaEjeY: 'Cantidad' })),
-      analisis: (d) => parrafo(d, interpretarBarrasNivelDeRiesgo(g.barrasSeveridad))
+      objetivo: 'comparar cuántas vulnerabilidades hay en cada nivel de riesgo.',
+      fundamento: `un gráfico de barras representa la frecuencia absoluta de una variable cualitativa ordinal; los niveles salen de la escala de clasificación descrita en ${referencias.escalaDeClasificacion}.`,
+      relacion: `los conteos son los mismos usados para calcular el porcentaje "Crítico o Alto" de ${referencias.indicadoresDePriorizacion}.`,
+      dibujar: (d) => (d.y = dibujarBarras(d, g.barrasSeveridad, { titulo: 'Gráfico 2: Distribución por nivel de riesgo', etiquetaEjeX: ENCABEZADO_NIVEL_DE_RIESGO, etiquetaEjeY: 'Cantidad' })),
+      analisis: (d) => parrafo(d, `${interpretarBarrasNivelDeRiesgo(g.barrasSeveridad)} ${leyendaDeEscala}.`)
     },
     {
       numero: 3,
-      titulo: 'Composición por severidad (pastel)',
+      titulo: 'Composición por nivel de riesgo (pastel)',
       tipo: 'Descriptivo',
-      objetivo: 'mostrar la proporción de cada categoría de severidad sobre el total, de un solo vistazo.',
+      objetivo: 'mostrar la proporción de cada nivel de riesgo sobre el total, de un solo vistazo.',
       fundamento: 'mismos datos del Gráfico 2, expresados como porcentaje del total en vez de conteo absoluto.',
       relacion: 'reutiliza exactamente los mismos conteos del Gráfico 2 — no se recalcula nada nuevo.',
-      dibujar: (d) => (d.y = dibujarPastel(d, g.pastelSeveridad, { titulo: 'Gráfico 3: Composición por severidad' })),
-      analisis: (d) => parrafo(d, interpretarPastelNivelDeRiesgo())
+      dibujar: (d) => (d.y = dibujarPastel(d, g.pastelSeveridad, { titulo: 'Gráfico 3: Composición por nivel de riesgo' })),
+      analisis: (d) => parrafo(d, `${interpretarPastelNivelDeRiesgo()} ${leyendaDeEscala}.`)
     },
     {
       numero: 4,
@@ -727,20 +737,17 @@ function dibujarGraficos(doc: PDFKit.PDFDocument, datos: DatosInforme, resumido:
 function dibujarAplicacionPractica(doc: PDFKit.PDFDocument, datos: DatosInforme, resumido: boolean): void {
   const r = datos.resumenEstadistico;
   const remotoVsLocal = datos.comparacionAccesoRemotoLocal;
-  const criticasYAltas = datos.graficos.barrasSeveridad
-    .filter((item) => item.etiqueta === 'Crítica' || item.etiqueta === 'Alta')
-    .reduce((total, item) => total + item.valor, 0);
-  const porcentajeUrgente = datos.totalVulnerabilidades === 0 ? 0 : (criticasYAltas / datos.totalVulnerabilidades) * 100;
+  const escala = datos.escalaDeClasificacion;
 
   nuevaSeccion(doc, '9', 'Aplicación práctica: priorización de remediación');
 
   subseccion(doc, '¿Cuál es el nivel típico de riesgo?');
   dibujarEtiquetaTipoAnalisis(doc, 'Descriptivo');
-  parrafo(doc, `Media CVSS = ${r.media.toFixed(2)}, mediana = ${r.mediana.toFixed(2)} — riesgo típico "${nivelDeRiesgoDesdeCvss(r.media)}".`);
+  parrafo(doc, `Media CVSS = ${r.media.toFixed(2)}, mediana = ${r.mediana.toFixed(2)} — riesgo típico ${nivelSegunEscala(r.media, escala)}.`);
 
   subseccion(doc, '¿Qué proporción requiere atención urgente?');
   dibujarEtiquetaTipoAnalisis(doc, 'Descriptivo');
-  parrafo(doc, `${criticasYAltas} de ${datos.totalVulnerabilidades} vulnerabilidades (${porcentajeUrgente.toFixed(1)}%) son Crítica o Alta.`);
+  parrafo(doc, textoProporcionUrgente(datos.graficos.barrasSeveridad, datos.totalVulnerabilidades, escala));
 
   subseccion(doc, '¿Influye el acceso remoto en la severidad?');
   dibujarEtiquetaTipoAnalisis(doc, 'Inferencial');
@@ -761,9 +768,10 @@ function dibujarAplicacionPractica(doc: PDFKit.PDFDocument, datos: DatosInforme,
   );
 
   subseccion(doc, `Ranking de urgencia de remediación (top ${resumido ? 5 : 10})`);
+  parrafo(doc, `${escala.leyenda()}.`);
   dibujarTabla(
     doc,
-    ['#', 'CVE', 'CVSS', 'Nivel de riesgo', 'Estado'],
+    ['#', 'CVE', 'CVSS', ENCABEZADO_NIVEL_DE_RIESGO, 'Estado'],
     datos.rankingUrgencia
       .slice(0, resumido ? 5 : 10)
       .map((entrada) => [
@@ -807,13 +815,14 @@ function dibujarConclusiones(doc: PDFKit.PDFDocument, datos: DatosInforme): void
   );
 }
 
-function dibujarReferencias(doc: PDFKit.PDFDocument): void {
+function dibujarReferencias(doc: PDFKit.PDFDocument, datos: DatosInforme): void {
   nuevaSeccion(doc, '11', 'Referencias');
   parrafo(
     doc,
     'FIRST — Forum of Incident Response and Security Teams. Common Vulnerability Scoring System (CVSS), ' +
       'versión 3.1. https://www.first.org/cvss/'
   );
+  parrafo(doc, notaDeReferenciaCvss(datos.escalaDeClasificacion, REFERENCIAS_DE_SECCION_INFORME_CLASICO.escalaDeClasificacion));
   parrafo(
     doc,
     'National Institute of Standards and Technology. National Vulnerability Database (NVD). ' +
@@ -850,12 +859,8 @@ function dibujarAnexos(doc: PDFKit.PDFDocument, datos: DatosInforme): void {
         'la muestra representativa de la sección 4.'
       : `Se listan los ${anexoDataset.filas.length} registros completos del dataset analizado.`
   );
-  dibujarTabla(
-    doc,
-    ['CVE', 'Software', 'CVSS', 'Severidad', 'Acceso', 'Estado'],
-    anexoDataset.filas.map((fila) => [fila.cve, fila.software, fila.cvssScore.toFixed(1), fila.severidad, fila.tipoAcceso, fila.estadoRemediacion]),
-    [90, 140, 40, 55, 55, 70]
-  );
+  parrafo(doc, `${datos.escalaDeClasificacion.leyenda()}.`);
+  dibujarTabla(doc, ENCABEZADOS_REGISTROS_PDF, anexoDataset.filas.map(celdasDeRegistroPdf), ANCHOS_REGISTROS_PDF);
 
   subseccion(doc, 'Anexo B: Tabla sin agrupar completa');
   parrafo(doc, `Los ${datos.distribucionSinAgrupar.length} valores únicos de CVSS Score, con su frecuencia — sin el recorte a 20 filas de la sección 7.`);
