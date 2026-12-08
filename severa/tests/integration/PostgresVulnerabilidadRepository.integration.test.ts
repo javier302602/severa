@@ -450,9 +450,21 @@ describe('PostgresVulnerabilidadRepository — integración real (Sprint 16 + mi
 
       expect(criticasConCvss.map((v) => v.cve.valor)).not.toContain(CVES_CATEGORIA[0]);
       expect(criticasConPropia.map((v) => v.cve.valor)).toContain(CVES_CATEGORIA[0]);
-      // La columna sigue diciendo lo que calculó CVSS al importar: no se reescribe.
-      const { rows } = await pool.query('SELECT severidad FROM vulnerabilidades WHERE cve = $1 AND analista_id = $2', [CVES_CATEGORIA[0], ANALISTA_DE_PRUEBA]);
-      expect(rows[0].severidad).toBe('Alta');
+    });
+
+    // Migración 020 (tanda f): la columna `severidad` ya no existe. El nivel se
+    // calcula siempre al consultar; guardar no escribe ninguna etiqueta.
+    test('la tabla ya no tiene la columna severidad, y guardar funciona sin ella', async () => {
+      const { rowCount } = await pool.query(
+        "SELECT 1 FROM information_schema.columns WHERE table_name = 'vulnerabilidades' AND column_name = 'severidad'"
+      );
+      expect(rowCount).toBe(0);
+
+      await repository.guardarLote([
+        new Vulnerabilidad(CVES_CATEGORIA[0], new IdentificadorCVE(CVES_CATEGORIA[0]), new CvssScore(9.1), 'Sin severidad').asignarAnalista(ANALISTA_DE_PRUEBA)
+      ]);
+      const guardada = await repository.filtrarPorNivelDeRiesgo(EscalaDeClasificacion.CVSS.rango('Crítico'), ANALISTA_DE_PRUEBA);
+      expect(guardada.map((v) => v.cve.valor)).toContain(CVES_CATEGORIA[0]);
     });
 
     // tipoAcceso es la única variable categórica cuya columna SQL es BOOLEAN

@@ -79,19 +79,6 @@ export function generarDatosHistogramaCvss(scores: number[], opciones: OpcionesH
   return generarDatosHistograma(scores, opciones);
 }
 
-// M-07 (retoma, RF-52/53): antes este archivo mantenía su PROPIO mapa
-// NivelDeRiesgo -> etiqueta en femenino (ETIQUETA_POR_NIVEL), duplicado
-// exacto de ETIQUETAS_SEVERIDAD_POR_DEFECTO en VariablesVulnerabilidad.ts
-// (M-04) — hallazgo de la auditoría de retoma de M-07, nunca detectado antes
-// porque esa auditoría nunca había cruzado ambos archivos. contarPorSeveridad
-// ahora llama a obtenerSeveridadPorDefecto() (fuente única) en vez de mapear
-// NivelDeRiesgo a mano — mismo resultado exacto (mismo orden Baja->Media->
-// Alta->Crítica, mismos ceros si una categoría no tiene datos), verificado
-// con test de no-regresión. RecopilarDatosDeInforme.ts/
-// ExportacionAgrupadaPorSeveridad.ts (M-10), que antes importaban
-// ETIQUETA_POR_NIVEL directo, ahora importan obtenerSeveridadPorDefecto de
-// VariablesVulnerabilidad.ts en su lugar — ETIQUETA_POR_NIVEL deja de
-// exportarse desde acá.
 // RF-28 / RF-69 (Modo B): cuántas vulnerabilidades caen en cada nivel de
 // riesgo según la escala del analista, siempre los cuatro niveles en orden
 // (Bajo, Moderado, Alto, Crítico), aunque alguno quede en 0. Recibe solo los

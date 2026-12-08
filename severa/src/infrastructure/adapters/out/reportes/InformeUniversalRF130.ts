@@ -29,7 +29,7 @@ import {
   dibujarEtiquetaTipoAnalisis
 } from './GeneradorInformePDF';
 import { formatearMomento } from './FormatoDeFechasInforme';
-import { ENCABEZADO_NIVEL_DE_RIESGO, nivelSegunEscala, notaDeReferenciaCvss, textoProporcionUrgente } from './EscalaEnInforme';
+import { ENCABEZADO_NIVEL_DE_RIESGO, nivelSegunEscala, notaDeReferenciaCvss, textoProporcionUrgente, leyendaDeRanking } from './EscalaEnInforme';
 import { encabezadoDeColumnaTipo, narrarLimpiezaRealizada, narrarTiposCorregidos, narrarVariableObjetivo } from './NarrativaDeProcedenciaDataset';
 
 // M-10 Ronda 2, Pasada 2-A (RF-130): orquestador nuevo de la plantilla
@@ -204,7 +204,7 @@ function dibujarSeccionDescripcionDataset(doc: PDFKit.PDFDocument, contexto: Con
       );
       // RF-28 / RF-69: la escala se describe acá, junto a la primera tabla
       // con niveles de riesgo; el resto del documento la cita.
-      dibujarEscalaDeClasificacion(doc, datos.escalaDeClasificacion);
+      dibujarEscalaDeClasificacion(doc, datos.escalaDeClasificacion, datos.plazosDeRemediacion);
 
       subseccion(doc, 'Primeros registros cargados');
       dibujarTabla(doc, ENCABEZADOS_REGISTROS_PDF, datos.muestraDeRegistros.primeros.slice(0, 10).map(celdasDeRegistroPdf), ANCHOS_REGISTROS_PDF);
@@ -1073,7 +1073,7 @@ function dibujarSeccionConclusiones(doc: PDFKit.PDFDocument, contexto: ContextoI
       );
 
       subseccion(doc, 'Ranking de urgencia de remediación (top 10)');
-      parrafo(doc, `${escala.leyenda()}.`);
+      parrafo(doc, leyendaDeRanking(escala, datos.plazosDeRemediacion));
       dibujarTabla(
         doc,
         ['#', 'CVE', 'CVSS', ENCABEZADO_NIVEL_DE_RIESGO, 'Estado'],

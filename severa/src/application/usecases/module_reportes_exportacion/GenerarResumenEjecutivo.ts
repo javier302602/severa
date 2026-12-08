@@ -14,14 +14,22 @@ export class GenerarResumenEjecutivo implements GenerarResumenEjecutivoUseCase {
     private readonly geradorDeInformes: GeneradorDeInformes,
     private readonly auditoriaRepository: AuditoriaRepository,
     private readonly analistaRepository: AnalistaRepository,
-    // RF-28 / RF-69: el informe clasifica con la escala del analista.
+    // RF-28 / RF-69 y RF-71: el informe clasifica con la escala del analista
+    // y usa sus plazos de remediación.
     private readonly escalaDeClasificacionRepository: EscalaDeClasificacionRepository
   ) {}
 
   async ejecutar(analistaId: string): Promise<Buffer> {
     const generadoPara = await resolverNombreAnalistaParaInforme(this.analistaRepository, analistaId);
-    const { escala } = await escalaVigente(this.escalaDeClasificacionRepository, analistaId);
-    const datos = await recopilarDatosDeInforme(this.vulnerabilidadRepository, this.auditoriaRepository, generadoPara, analistaId, escala);
+    const { escala, plazos } = await escalaVigente(this.escalaDeClasificacionRepository, analistaId);
+    const datos = await recopilarDatosDeInforme(
+      this.vulnerabilidadRepository,
+      this.auditoriaRepository,
+      generadoPara,
+      analistaId,
+      escala,
+      plazos
+    );
     return this.geradorDeInformes.generarResumenEjecutivo(datos);
   }
 }

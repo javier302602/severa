@@ -1,10 +1,11 @@
 import { useMutation, useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query';
-import { escalaService, type CortesDeClasificacion, type EscalaDeClasificacion } from '../api/escalaService';
+import { escalaService, type ConfiguracionDeEscala, type EscalaDeClasificacion } from '../api/escalaService';
 
 export const CLAVE_ESCALA = ['escala-clasificacion'] as const;
 
 // Todo lo que muestra o filtra por nivel de riesgo se calcula con la escala
-// del analista: al cambiarla, se vuelve a pedir. Catálogo y búsqueda
+// del analista, y los plazos (RF-71) con sus plazos: al cambiarlos, se vuelve
+// a pedir. Catálogo y búsqueda
 // (['catalogo', …]), gráficos, comparación, ranking, estadísticas
 // (la interpretación nombra el nivel promedio) e informes.
 const CLAVES_QUE_DEPENDEN_DE_LA_ESCALA = [['catalogo'], ['graficos'], ['comparacion'], ['priorizacion'], ['estadisticas'], ['informes']];
@@ -23,7 +24,7 @@ export function useEscalaDeClasificacion() {
 export function useGuardarEscala() {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: (cortes: CortesDeClasificacion) => escalaService.guardar(cortes),
+    mutationFn: (configuracion: ConfiguracionDeEscala) => escalaService.guardar(configuracion),
     onSuccess: (escala) => alCambiarLaEscala(queryClient, escala)
   });
 }

@@ -1,6 +1,7 @@
 import { Vulnerabilidad } from '../../entities/Vulnerabilidad';
 import { EscalaDeClasificacion } from '../../shared/value-objects/EscalaDeClasificacion';
 import { NivelDeRiesgo } from '../../shared/value-objects/NivelDeRiesgo';
+import { PlazosDeRemediacion } from '../../shared/value-objects/PlazosDeRemediacion';
 import { calcularMedia, calcularDesviacionEstandarMuestral } from '../descriptive-statistics/EstadisticaDescriptiva';
 
 export interface EntradaRanking {
@@ -14,22 +15,6 @@ const PESO_NIVEL: Record<NivelDeRiesgo, number> = {
   Alto: 2,
   Moderado: 1,
   Bajo: 0
-};
-
-export type PlazosPersonalizados = Record<NivelDeRiesgo, number>;
-
-// RF-71: plazos recomendados por nivel de riesgo, en días. El SDS (RF-71) da
-// como ejemplo "7, 30, 90 días" para Crítico/Alto/Moderado sin fijarlos como
-// regla formal; el valor de Bajo (180) no aparece en el SDS. Los cuatro
-// fueron propuestos y confirmados explícitamente por el product owner para
-// Sprint 09 — quedan como default, pero desde la auditoría M-09 (frente B)
-// son overrideables por llamada vía `plazosPersonalizados` (ver
-// estimarPlazoRecomendado/estaPlazoExcedido), no una constante inamovible.
-export const PLAZOS_RECOMENDADOS_EN_DIAS: PlazosPersonalizados = {
-  Crítico: 7,
-  Alto: 30,
-  Moderado: 90,
-  Bajo: 180
 };
 
 export interface OpcionesDeRanking {
@@ -142,11 +127,12 @@ export function generarRanking(vulnerabilidades: Vulnerabilidad[], escala: Escal
   }));
 }
 
-export function estimarPlazoRecomendado(nivelDeRiesgo: NivelDeRiesgo, plazosPersonalizados?: PlazosPersonalizados): number {
-  return (plazosPersonalizados ?? PLAZOS_RECOMENDADOS_EN_DIAS)[nivelDeRiesgo];
-}
-
 /**
+ * RF-71 / RF-76 / RF-100: los plazos son obligatorios en las tres funciones
+ * de abajo, igual que la escala: los del analista (PlazosDeRemediacion,
+ * migración 020) o los recomendados si no configuró otros. Ningún consumidor
+ * puede quedar usando los recomendados sin querer.
+ *
  * RF-76: una vulnerabilidad excede su plazo cuando, sin estar remediada, han
  * transcurrido más días desde su fecha de carga que el plazo recomendado
  * para su nivel de riesgo.
@@ -167,15 +153,14 @@ export function estimarPlazoRecomendado(nivelDeRiesgo: NivelDeRiesgo, plazosPers
 export function estaPlazoExcedido(
   vulnerabilidad: Vulnerabilidad,
   escala: EscalaDeClasificacion,
-  fechaActual: Date = new Date(),
-  plazosPersonalizados?: PlazosPersonalizados
+  plazos: PlazosDeRemediacion,
+  fechaActual: Date = new Date()
 ): boolean {
   if (vulnerabilidad.estadoRemediacion.valor === 'Remediada') {
     return false;
   }
 
-  const nivelDeRiesgo = escala.clasificar(vulnerabilidad.cvssScore.valor);
-  const plazo = estimarPlazoRecomendado(nivelDeRiesgo, plazosPersonalizados);
+  const plazo = plazos.diasPara(escala.clasificar(vulnerabilidad.cvssScore.valor));
   const milisegundosPorDia = 1000 * 60 * 60 * 24;
   const diasTranscurridos = Math.floor((fechaActual.getTime() - vulnerabilidad.fechaCarga.getTime()) / milisegundosPorDia);
 
@@ -187,25 +172,20 @@ export function estaPlazoExcedido(
  * + plazo recomendado por nivel de riesgo, misma LIMITACIÓN CONOCIDA
  * documentada arriba) pero para el lado "antes" en vez de "después" — avisa
  * cuando faltan `horasDeAntelacion` horas o menos para el vencimiento, no
- * cuando ya se excedió. No acepta un plazo personalizado persistido por
- * analista porque esa persistencia no existe (plazosPersonalizados es
- * puramente query-param, ver PriorizacionController.ts — confirmado en la
- * auditoría de retoma M-13); el parámetro queda listo para recibirlo el día
- * que exista.
+ * cuando ya se excedió.
  */
 export function estaPlazoProximoAVencer(
   vulnerabilidad: Vulnerabilidad,
   escala: EscalaDeClasificacion,
+  plazos: PlazosDeRemediacion,
   fechaActual: Date = new Date(),
-  horasDeAntelacion = 48,
-  plazosPersonalizados?: PlazosPersonalizados
+  horasDeAntelacion = 48
 ): boolean {
   if (vulnerabilidad.estadoRemediacion.valor === 'Remediada') {
     return false;
   }
 
-  const nivelDeRiesgo = escala.clasificar(vulnerabilidad.cvssScore.valor);
-  const plazoEnDias = estimarPlazoRecomendado(nivelDeRiesgo, plazosPersonalizados);
+  const plazoEnDias = plazos.diasPara(escala.clasificar(vulnerabilidad.cvssScore.valor));
   const msPorHora = 1000 * 60 * 60;
   const vencimiento = vulnerabilidad.fechaCarga.getTime() + plazoEnDias * 24 * msPorHora;
   const msRestantes = vencimiento - fechaActual.getTime();
@@ -229,14 +209,13 @@ export type RelacionPlazoReal =
 export function evaluarRelacionPlazoReal(
   vulnerabilidad: Vulnerabilidad,
   escala: EscalaDeClasificacion,
-  plazosPersonalizados?: PlazosPersonalizados
+  plazos: PlazosDeRemediacion
 ): RelacionPlazoReal {
   if (vulnerabilidad.diasParaParche === undefined) {
     return { aplicable: false, motivo: 'La vulnerabilidad no registra la variable temporal de atención real (Días para Parche)' };
   }
 
-  const nivelDeRiesgo = escala.clasificar(vulnerabilidad.cvssScore.valor);
-  const plazoRecomendado = estimarPlazoRecomendado(nivelDeRiesgo, plazosPersonalizados);
+  const plazoRecomendado = plazos.diasPara(escala.clasificar(vulnerabilidad.cvssScore.valor));
   const diasReales = vulnerabilidad.diasParaParche;
 
   return {

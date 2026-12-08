@@ -16,17 +16,20 @@ export interface ServicioDeNotificaciones {
   // no se provee, la alerta sigue siendo solo consola, igual que antes de
   // Sprint 14; cuando sí, además queda en el centro de notificaciones del
   // destinatario (PriorizacionController ya lo pasa siempre).
-  notificarPlazoExcedido(vulnerabilidad: Vulnerabilidad, analistaId?: string): Promise<void>;
+  //
+  // RF-71: `criterio` en los tres métodos de plazo dice con qué plazos y con
+  // qué escala se decidió la alerta (ver criterioDeAlertas); va en el texto.
+  notificarPlazoExcedido(vulnerabilidad: Vulnerabilidad, analistaId: string | undefined, criterio: string): Promise<void>;
   // RF-100 (M-13, retoma): distinto de notificarPlazoExcedido a propósito —
   // ese método ya tiene mensaje/tipo en tiempo pasado ("excedido",
   // 'PlazoVencido'), reusarlo para "está por vencer" confundiría al analista
   // sobre si ya venció o no (ver auditoría de retoma M-13, punto 7).
-  notificarPlazoProximoAVencer(vulnerabilidad: Vulnerabilidad, analistaId: string): Promise<void>;
+  notificarPlazoProximoAVencer(vulnerabilidad: Vulnerabilidad, analistaId: string, criterio: string): Promise<void>;
   // RF-76/RF-100: UNA notificación para muchas vulnerabilidades que entran
   // juntas en la misma situación de plazo, en vez de una por cada una (ver
   // EmisorDeAlertasDePlazo, que decide cuándo corresponde esta y cuándo las
   // individuales de arriba).
-  notificarResumenDeAlertasDePlazo(analistaId: string, tipo: TipoDeAlertaDePlazo, vulnerabilidades: Vulnerabilidad[]): Promise<void>;
+  notificarResumenDeAlertasDePlazo(analistaId: string, tipo: TipoDeAlertaDePlazo, vulnerabilidades: Vulnerabilidad[], criterio: string): Promise<void>;
   // RF-99: alerta de vulnerabilidad crítica (CVSS >= 9.0) recién importada.
   // Ya no se dispara una vez por fila crítica (bug real reportado: importar
   // un dataset con muchas críticas inundaba el centro de notificaciones con

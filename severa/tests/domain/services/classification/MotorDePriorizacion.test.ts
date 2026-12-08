@@ -1,10 +1,14 @@
-import { generarRanking, estimarPlazoRecomendado, estaPlazoExcedido, estaPlazoProximoAVencer, evaluarRelacionPlazoReal } from '../../../../src/domain/services/classification/MotorDePriorizacion';
+import { generarRanking, estaPlazoExcedido, estaPlazoProximoAVencer, evaluarRelacionPlazoReal } from '../../../../src/domain/services/classification/MotorDePriorizacion';
 import { Vulnerabilidad } from '../../../../src/domain/entities/Vulnerabilidad';
 import { IdentificadorCVE } from '../../../../src/domain/shared/value-objects/IdentificadorCVE';
 import { CvssScore } from '../../../../src/domain/shared/value-objects/CvssScore';
 import { TipoAccesoValue } from '../../../../src/domain/shared/value-objects/TipoAcceso';
 import { EstadoRemediacionValue } from '../../../../src/domain/shared/value-objects/EstadoRemediacion';
 import { EscalaDeClasificacion } from '../../../../src/domain/shared/value-objects/EscalaDeClasificacion';
+import { PlazosDeRemediacion } from '../../../../src/domain/shared/value-objects/PlazosDeRemediacion';
+
+const RECOMENDADOS = PlazosDeRemediacion.RECOMENDADOS;
+const propios = (dias: { Crítico: number; Alto: number; Moderado: number; Bajo: number }) => PlazosDeRemediacion.personalizados(dias);
 
 const CVSS = EscalaDeClasificacion.CVSS;
 const CRITICO_DESDE_8_5 = EscalaDeClasificacion.personalizada({ moderado: 4, alto: 7, critico: 8.5 });
@@ -64,10 +68,10 @@ describe('MotorDePriorizacion', () => {
   });
 
   test('estima el plazo recomendado según el nivel de riesgo', () => {
-    expect(estimarPlazoRecomendado('Crítico')).toBe(7);
-    expect(estimarPlazoRecomendado('Alto')).toBe(30);
-    expect(estimarPlazoRecomendado('Moderado')).toBe(90);
-    expect(estimarPlazoRecomendado('Bajo')).toBe(180);
+    expect(RECOMENDADOS.diasPara('Crítico')).toBe(7);
+    expect(RECOMENDADOS.diasPara('Alto')).toBe(30);
+    expect(RECOMENDADOS.diasPara('Moderado')).toBe(90);
+    expect(RECOMENDADOS.diasPara('Bajo')).toBe(180);
   });
 
   test('detecta plazo excedido cuando ya pasaron más días que el plazo recomendado y no está remediada', () => {
@@ -78,9 +82,9 @@ describe('MotorDePriorizacion', () => {
     );
 
     // Plazo de Crítico = 7 días. A los 8 días, excedido.
-    expect(estaPlazoExcedido(critica, CVSS, new Date('2026-01-09T00:00:00Z'))).toBe(true);
+    expect(estaPlazoExcedido(critica, CVSS, RECOMENDADOS, new Date('2026-01-09T00:00:00Z'))).toBe(true);
     // A los 6 días, todavía dentro del plazo.
-    expect(estaPlazoExcedido(critica, CVSS, new Date('2026-01-07T00:00:00Z'))).toBe(false);
+    expect(estaPlazoExcedido(critica, CVSS, RECOMENDADOS, new Date('2026-01-07T00:00:00Z'))).toBe(false);
   });
 
   test('no dispara alerta si la vulnerabilidad ya fue remediada, aunque haya pasado el plazo', () => {
@@ -92,7 +96,7 @@ describe('MotorDePriorizacion', () => {
       fechaCarga
     );
 
-    expect(estaPlazoExcedido(remediada, CVSS, new Date('2026-06-01T00:00:00Z'))).toBe(false);
+    expect(estaPlazoExcedido(remediada, CVSS, RECOMENDADOS, new Date('2026-06-01T00:00:00Z'))).toBe(false);
   });
 
   // RF-73: pondera de verdad criterio+dispersión+urgencia con pesos
@@ -139,18 +143,18 @@ describe('MotorDePriorizacion', () => {
     });
   });
 
-  // RF-71: plazos configurables por llamada, sin persistencia.
-  describe('RF-71 — plazos personalizados', () => {
-    test('con plazosPersonalizados, estimarPlazoRecomendado usa el valor dado en vez del default', () => {
-      expect(estimarPlazoRecomendado('Crítico', { Crítico: 1, Alto: 2, Moderado: 3, Bajo: 4 })).toBe(1);
-      expect(estimarPlazoRecomendado('Bajo', { Crítico: 1, Alto: 2, Moderado: 3, Bajo: 4 })).toBe(4);
+  // RF-71: los plazos son obligatorios: los del analista o los recomendados.
+  describe('RF-71 — plazos propios', () => {
+    test('con plazos propios, el plazo de cada nivel es el dado en vez del recomendado', () => {
+      expect(propios({ Crítico: 1, Alto: 2, Moderado: 3, Bajo: 4 }).diasPara('Crítico')).toBe(1);
+      expect(propios({ Crítico: 1, Alto: 2, Moderado: 3, Bajo: 4 }).diasPara('Bajo')).toBe(4);
     });
 
-    test('sin plazosPersonalizados, sigue usando el default (comportamiento sin cambios)', () => {
-      expect(estimarPlazoRecomendado('Crítico')).toBe(7);
+    test('con los recomendados, Crítico tiene 7 días', () => {
+      expect(RECOMENDADOS.diasPara('Crítico')).toBe(7);
     });
 
-    test('estaPlazoExcedido respeta plazosPersonalizados para decidir si está vencida', () => {
+    test('estaPlazoExcedido usa los plazos recibidos para decidir si está vencida', () => {
       const fechaCarga = new Date('2026-01-01T00:00:00Z');
       const critica = new Vulnerabilidad(
         '1', new IdentificadorCVE('CVE-2021-44228'), new CvssScore(10.0), 'Apache Log4j',
@@ -159,9 +163,9 @@ describe('MotorDePriorizacion', () => {
       const fechaActual = new Date('2026-01-03T00:00:00Z'); // 2 días transcurridos
 
       // Con el plazo default de Crítico (7 días), a los 2 días NO está excedida.
-      expect(estaPlazoExcedido(critica, CVSS, fechaActual)).toBe(false);
+      expect(estaPlazoExcedido(critica, CVSS, RECOMENDADOS, fechaActual)).toBe(false);
       // Con un plazo personalizado más estricto (1 día para Crítico), SÍ está excedida.
-      expect(estaPlazoExcedido(critica, CVSS, fechaActual, { Crítico: 1, Alto: 30, Moderado: 90, Bajo: 180 })).toBe(true);
+      expect(estaPlazoExcedido(critica, CVSS, propios({ Crítico: 1, Alto: 30, Moderado: 90, Bajo: 180 }), fechaActual)).toBe(true);
     });
   });
 
@@ -170,7 +174,7 @@ describe('MotorDePriorizacion', () => {
     test('marca "no aplicable" cuando la vulnerabilidad no registra diasParaParche', () => {
       const sinDias = new Vulnerabilidad('1', new IdentificadorCVE('CVE-2021-00001'), new CvssScore(9.0), 'Software A');
 
-      const resultado = evaluarRelacionPlazoReal(sinDias, CVSS);
+      const resultado = evaluarRelacionPlazoReal(sinDias, CVSS, RECOMENDADOS);
 
       expect(resultado.aplicable).toBe(false);
       if (!resultado.aplicable) {
@@ -182,7 +186,7 @@ describe('MotorDePriorizacion', () => {
       // Crítico: plazo recomendado 7 días.
       const vulnerabilidad = new Vulnerabilidad('1', new IdentificadorCVE('CVE-2021-00001'), new CvssScore(9.5), 'Software A', undefined, 5);
 
-      const resultado = evaluarRelacionPlazoReal(vulnerabilidad, CVSS);
+      const resultado = evaluarRelacionPlazoReal(vulnerabilidad, CVSS, RECOMENDADOS);
 
       expect(resultado).toEqual({ aplicable: true, plazoRecomendado: 7, diasReales: 5, diferenciaDias: -2, cumplioPlazo: true });
     });
@@ -190,7 +194,7 @@ describe('MotorDePriorizacion', () => {
     test('cuando diasReales > plazoRecomendado, cumplioPlazo es false y diferenciaDias es positiva', () => {
       const vulnerabilidad = new Vulnerabilidad('1', new IdentificadorCVE('CVE-2021-00001'), new CvssScore(9.5), 'Software A', undefined, 10);
 
-      const resultado = evaluarRelacionPlazoReal(vulnerabilidad, CVSS);
+      const resultado = evaluarRelacionPlazoReal(vulnerabilidad, CVSS, RECOMENDADOS);
 
       expect(resultado).toEqual({ aplicable: true, plazoRecomendado: 7, diasReales: 10, diferenciaDias: 3, cumplioPlazo: false });
     });
@@ -198,7 +202,7 @@ describe('MotorDePriorizacion', () => {
     test('respeta plazosPersonalizados en vez del default', () => {
       const vulnerabilidad = new Vulnerabilidad('1', new IdentificadorCVE('CVE-2021-00001'), new CvssScore(9.5), 'Software A', undefined, 5);
 
-      const resultado = evaluarRelacionPlazoReal(vulnerabilidad, CVSS, { Crítico: 3, Alto: 30, Moderado: 90, Bajo: 180 });
+      const resultado = evaluarRelacionPlazoReal(vulnerabilidad, CVSS, propios({ Crítico: 3, Alto: 30, Moderado: 90, Bajo: 180 }));
 
       expect(resultado).toEqual({ aplicable: true, plazoRecomendado: 3, diasReales: 5, diferenciaDias: 2, cumplioPlazo: false });
     });
@@ -217,16 +221,16 @@ describe('MotorDePriorizacion', () => {
 
     test('dentro de las 48hs previas al vencimiento: true', () => {
       // Vence el 08 a las 00:00. El 07 a las 00:00 faltan exactamente 24hs.
-      expect(estaPlazoProximoAVencer(critica, CVSS, new Date('2026-01-07T00:00:00Z'))).toBe(true);
+      expect(estaPlazoProximoAVencer(critica, CVSS, RECOMENDADOS, new Date('2026-01-07T00:00:00Z'))).toBe(true);
     });
 
     test('más de 48hs antes del vencimiento: false', () => {
       // El 05 a las 00:00 faltan 3 días — fuera de la ventana de 48hs.
-      expect(estaPlazoProximoAVencer(critica, CVSS, new Date('2026-01-05T00:00:00Z'))).toBe(false);
+      expect(estaPlazoProximoAVencer(critica, CVSS, RECOMENDADOS, new Date('2026-01-05T00:00:00Z'))).toBe(false);
     });
 
     test('ya vencido (no solo "próximo"): false — ese caso lo cubre estaPlazoExcedido, no este', () => {
-      expect(estaPlazoProximoAVencer(critica, CVSS, new Date('2026-01-09T00:00:00Z'))).toBe(false);
+      expect(estaPlazoProximoAVencer(critica, CVSS, RECOMENDADOS, new Date('2026-01-09T00:00:00Z'))).toBe(false);
     });
 
     test('remediada: siempre false, aunque esté dentro de la ventana', () => {
@@ -237,22 +241,22 @@ describe('MotorDePriorizacion', () => {
         fechaCarga
       );
 
-      expect(estaPlazoProximoAVencer(remediada, CVSS, new Date('2026-01-07T00:00:00Z'))).toBe(false);
+      expect(estaPlazoProximoAVencer(remediada, CVSS, RECOMENDADOS, new Date('2026-01-07T00:00:00Z'))).toBe(false);
     });
 
     test('respeta un horasDeAntelacion distinto de 48 (default)', () => {
       // A 3 días del vencimiento (05 a las 00:00): fuera de 48hs, pero
       // dentro de una ventana de 96hs.
-      expect(estaPlazoProximoAVencer(critica, CVSS, new Date('2026-01-05T00:00:00Z'), 96)).toBe(true);
+      expect(estaPlazoProximoAVencer(critica, CVSS, RECOMENDADOS, new Date('2026-01-05T00:00:00Z'), 96)).toBe(true);
     });
 
-    test('respeta plazosPersonalizados, igual que estaPlazoExcedido', () => {
+    test('usa los plazos recibidos, igual que estaPlazoExcedido', () => {
       const fechaActual = new Date('2026-01-01T12:00:00Z'); // 12hs transcurridas
       // Con plazo default de Crítico (7 días), a las 12hs no está ni cerca de vencer.
-      expect(estaPlazoProximoAVencer(critica, CVSS, fechaActual)).toBe(false);
+      expect(estaPlazoProximoAVencer(critica, CVSS, RECOMENDADOS, fechaActual)).toBe(false);
       // Con un plazo personalizado de 1 día (vence a las 24hs), a las 12hs
       // faltan 12hs — dentro de la ventana de 48hs.
-      expect(estaPlazoProximoAVencer(critica, CVSS, fechaActual, 48, { Crítico: 1, Alto: 30, Moderado: 90, Bajo: 180 })).toBe(true);
+      expect(estaPlazoProximoAVencer(critica, CVSS, propios({ Crítico: 1, Alto: 30, Moderado: 90, Bajo: 180 }), fechaActual, 48)).toBe(true);
     });
   });
 
@@ -261,20 +265,20 @@ describe('MotorDePriorizacion', () => {
     const ochoSiete = new Vulnerabilidad('87', new IdentificadorCVE('CVE-2026-08700'), new CvssScore(8.7), 'Router', new TipoAccesoValue('Sí'), 5, 'Router', 'RCE', undefined, cargada);
 
     test('un 8.7 tiene plazo de 30 días con CVSS (Alto) y de 7 con "Crítico desde 8.5"', () => {
-      expect(estimarPlazoRecomendado(CVSS.clasificar(8.7))).toBe(30);
-      expect(estimarPlazoRecomendado(CRITICO_DESDE_8_5.clasificar(8.7))).toBe(7);
+      expect(RECOMENDADOS.diasPara(CVSS.clasificar(8.7))).toBe(30);
+      expect(RECOMENDADOS.diasPara(CRITICO_DESDE_8_5.clasificar(8.7))).toBe(7);
       // A los 10 días: con CVSS todavía no venció; con la escala propia, sí.
       const diezDiasDespues = new Date('2026-01-11T00:00:00Z');
-      expect(estaPlazoExcedido(ochoSiete, CVSS, diezDiasDespues)).toBe(false);
-      expect(estaPlazoExcedido(ochoSiete, CRITICO_DESDE_8_5, diezDiasDespues)).toBe(true);
+      expect(estaPlazoExcedido(ochoSiete, CVSS, RECOMENDADOS, diezDiasDespues)).toBe(false);
+      expect(estaPlazoExcedido(ochoSiete, CRITICO_DESDE_8_5, RECOMENDADOS, diezDiasDespues)).toBe(true);
     });
 
     test('el plazo próximo a vencer y la relación con el plazo real también usan la escala', () => {
       // Con la escala propia vence el día 8: el 6 está dentro de las 48 horas previas.
-      expect(estaPlazoProximoAVencer(ochoSiete, CRITICO_DESDE_8_5, new Date('2026-01-06T12:00:00Z'))).toBe(true);
-      expect(estaPlazoProximoAVencer(ochoSiete, CVSS, new Date('2026-01-06T12:00:00Z'))).toBe(false);
-      expect(evaluarRelacionPlazoReal(ochoSiete, CRITICO_DESDE_8_5)).toMatchObject({ aplicable: true, plazoRecomendado: 7 });
-      expect(evaluarRelacionPlazoReal(ochoSiete, CVSS)).toMatchObject({ aplicable: true, plazoRecomendado: 30 });
+      expect(estaPlazoProximoAVencer(ochoSiete, CRITICO_DESDE_8_5, RECOMENDADOS, new Date('2026-01-06T12:00:00Z'))).toBe(true);
+      expect(estaPlazoProximoAVencer(ochoSiete, CVSS, RECOMENDADOS, new Date('2026-01-06T12:00:00Z'))).toBe(false);
+      expect(evaluarRelacionPlazoReal(ochoSiete, CRITICO_DESDE_8_5, RECOMENDADOS)).toMatchObject({ aplicable: true, plazoRecomendado: 7 });
+      expect(evaluarRelacionPlazoReal(ochoSiete, CVSS, RECOMENDADOS)).toMatchObject({ aplicable: true, plazoRecomendado: 30 });
     });
 
     test('el ranking pone al 8.7 en el grupo Crítico (por encima de un 8.9 que con esa escala también es Crítico pero con menos días)', () => {

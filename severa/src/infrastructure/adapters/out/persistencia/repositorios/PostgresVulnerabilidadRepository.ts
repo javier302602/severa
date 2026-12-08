@@ -9,8 +9,7 @@ import { EscalaDeClasificacion, RangoDeNivel } from '../../../../../domain/share
 import { FiltroVulnerabilidad } from '../../../../../domain/shared/value-objects/FiltroVulnerabilidad';
 import {
   VariableNumericaVulnerabilidad,
-  VariableCategoricaVulnerabilidad,
-  obtenerSeveridadPorDefecto
+  VariableCategoricaVulnerabilidad
 } from '../../../../../domain/services/classification/VariablesVulnerabilidad';
 import { VariableCategoricaAbiertaVulnerabilidad } from '../../../../../domain/services/inferential-statistics/ComparacionPorCategoriasGenerico';
 
@@ -38,12 +37,11 @@ export class PostgresVulnerabilidadRepository implements VulnerabilidadRepositor
   // chocarían contra una restricción que ya no existe en esos términos.
   async guardar(vulnerabilidad: Vulnerabilidad): Promise<void> {
     await this.pool.query(
-      `INSERT INTO vulnerabilidades (cve, software, cvss_score, severidad, tipo_vulnerabilidad, acceso_remoto, dias_para_parche, estado_remediacion, fecha_remediacion, analista_id)
-       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)
+      `INSERT INTO vulnerabilidades (cve, software, cvss_score, tipo_vulnerabilidad, acceso_remoto, dias_para_parche, estado_remediacion, fecha_remediacion, analista_id)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)
        ON CONFLICT (analista_id, cve) DO UPDATE SET
          software = EXCLUDED.software,
          cvss_score = EXCLUDED.cvss_score,
-         severidad = EXCLUDED.severidad,
          tipo_vulnerabilidad = EXCLUDED.tipo_vulnerabilidad,
          acceso_remoto = EXCLUDED.acceso_remoto,
          dias_para_parche = EXCLUDED.dias_para_parche,
@@ -53,7 +51,6 @@ export class PostgresVulnerabilidadRepository implements VulnerabilidadRepositor
         vulnerabilidad.cve.valor,
         vulnerabilidad.descripcion,
         vulnerabilidad.cvssScore.valor,
-        this.calcularSeveridad(vulnerabilidad.cvssScore),
         vulnerabilidad.tipoVulnerabilidad,
         vulnerabilidad.tipoAcceso?.valor === 'Remoto',
         vulnerabilidad.diasParaParche ?? null,
@@ -89,20 +86,19 @@ export class PostgresVulnerabilidadRepository implements VulnerabilidadRepositor
     }
     const unicas = [...porClave.values()];
 
-    const COLUMNAS_POR_FILA = 10;
+    const COLUMNAS_POR_FILA = 9;
     const valores: unknown[] = [];
     const placeholders: string[] = [];
 
     unicas.forEach((vulnerabilidad, indice) => {
       const base = indice * COLUMNAS_POR_FILA;
       placeholders.push(
-        `($${base + 1}, $${base + 2}, $${base + 3}, $${base + 4}, $${base + 5}, $${base + 6}, $${base + 7}, $${base + 8}, $${base + 9}, $${base + 10})`
+        `($${base + 1}, $${base + 2}, $${base + 3}, $${base + 4}, $${base + 5}, $${base + 6}, $${base + 7}, $${base + 8}, $${base + 9})`
       );
       valores.push(
         vulnerabilidad.cve.valor,
         vulnerabilidad.descripcion,
         vulnerabilidad.cvssScore.valor,
-        this.calcularSeveridad(vulnerabilidad.cvssScore),
         vulnerabilidad.tipoVulnerabilidad,
         vulnerabilidad.tipoAcceso?.valor === 'Remoto',
         vulnerabilidad.diasParaParche ?? null,
@@ -113,12 +109,11 @@ export class PostgresVulnerabilidadRepository implements VulnerabilidadRepositor
     });
 
     await this.pool.query(
-      `INSERT INTO vulnerabilidades (cve, software, cvss_score, severidad, tipo_vulnerabilidad, acceso_remoto, dias_para_parche, estado_remediacion, fecha_remediacion, analista_id)
+      `INSERT INTO vulnerabilidades (cve, software, cvss_score, tipo_vulnerabilidad, acceso_remoto, dias_para_parche, estado_remediacion, fecha_remediacion, analista_id)
        VALUES ${placeholders.join(', ')}
        ON CONFLICT (analista_id, cve) DO UPDATE SET
          software = EXCLUDED.software,
          cvss_score = EXCLUDED.cvss_score,
-         severidad = EXCLUDED.severidad,
          tipo_vulnerabilidad = EXCLUDED.tipo_vulnerabilidad,
          acceso_remoto = EXCLUDED.acceso_remoto,
          dias_para_parche = EXCLUDED.dias_para_parche,
@@ -404,13 +399,5 @@ export class PostgresVulnerabilidadRepository implements VulnerabilidadRepositor
       [valorSql, analistaId]
     );
     return result.rows.map((row) => this.mapRow(row));
-  }
-
-  // Reutiliza ClasificadorDeRiesgo (RF-69) como fuente única de los umbrales
-  // — ver obtenerSeveridadPorDefecto (VariablesVulnerabilidad.ts), que
-  // centraliza esta misma traducción para reutilizarla también en el
-  // envelope en memoria de RF-25/RF-30 (VulnerabilidadController.ts).
-  private calcularSeveridad(cvssScore: CvssScore): string {
-    return obtenerSeveridadPorDefecto(cvssScore);
   }
 }

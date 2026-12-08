@@ -1,3 +1,4 @@
+import { PlazosDeRemediacion } from '../../../src/domain/shared/value-objects/PlazosDeRemediacion';
 import { GenerarInforme } from '../../../src/application/usecases/module_reportes_exportacion/GenerarInforme';
 import { EscalaDeClasificacion } from '../../../src/domain/shared/value-objects/EscalaDeClasificacion';
 import { EscalaDeClasificacionRepository } from '../../../src/application/ports/out/persistencia/repositorios/EscalaDeClasificacionRepository';
@@ -35,9 +36,13 @@ function repoFalso(vulnerabilidades: Vulnerabilidad[]): VulnerabilidadRepository
 }
 
 // RF-28 / RF-69: la escala del analista. null = no configuró ninguna (CVSS).
-function escalaRepositoryFalso(escala: EscalaDeClasificacion | null = null): EscalaDeClasificacionRepository {
+// RF-71: con los plazos que se pasen (por defecto, los recomendados).
+function escalaRepositoryFalso(
+  escala: EscalaDeClasificacion | null = null,
+  plazos: PlazosDeRemediacion = PlazosDeRemediacion.RECOMENDADOS
+): EscalaDeClasificacionRepository {
   return {
-    obtener: jest.fn().mockResolvedValue(escala),
+    obtener: jest.fn().mockResolvedValue(escala ? { escala, plazos } : null),
     guardar: jest.fn().mockResolvedValue(undefined),
     eliminar: jest.fn().mockResolvedValue(undefined)
   };
@@ -168,10 +173,28 @@ describe('GenerarInforme', () => {
       return geradorDeInformes.datosRecibidos[0];
     }
 
+    test('RF-71: los plazos guardados del analista llegan al informe y la interpretación los nombra', async () => {
+      const geradorDeInformes = generadorDeInformesFalso();
+      const propios = PlazosDeRemediacion.personalizados({ Crítico: 3, Alto: 15, Moderado: 60, Bajo: 120 });
+      const usecase = new GenerarInforme(
+        repoFalso(catalogo),
+        geradorDeInformes,
+        auditoriaRepositoryFalso(),
+        analistaRepositoryFalso(),
+        escalaRepositoryFalso(critico85, propios)
+      );
+      await usecase.ejecutar('pdf', 'analista-A');
+      const datos = geradorDeInformes.datosRecibidos[0];
+
+      expect(datos.plazosDeRemediacion.esIgualA(propios)).toBe(true);
+      expect(datos.interpretacion[3]).toContain('según el plazo propio del analista deben remediarse en un máximo de 3 días');
+    });
+
     test('sin escala configurada: CVSS, y el informe lo dice', async () => {
       const datos = await datosCon(null);
 
       expect(datos.escalaDeClasificacion.esCvss).toBe(true);
+      expect(datos.plazosDeRemediacion.sonLosRecomendados).toBe(true);
       expect(datos.graficos.barrasSeveridad).toEqual([
         { etiqueta: 'Bajo', valor: 0 },
         { etiqueta: 'Moderado', valor: 0 },

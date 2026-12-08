@@ -1,3 +1,4 @@
+import { PlazosDeRemediacion } from '../../../src/domain/shared/value-objects/PlazosDeRemediacion';
 import { GenerarResumenEjecutivo } from '../../../src/application/usecases/module_reportes_exportacion/GenerarResumenEjecutivo';
 import { EscalaDeClasificacion } from '../../../src/domain/shared/value-objects/EscalaDeClasificacion';
 import { EscalaDeClasificacionRepository } from '../../../src/application/ports/out/persistencia/repositorios/EscalaDeClasificacionRepository';
@@ -34,9 +35,13 @@ function repoFalso(vulnerabilidades: Vulnerabilidad[]): VulnerabilidadRepository
 }
 
 // RF-28 / RF-69: la escala del analista. null = no configuró ninguna (CVSS).
-function escalaRepositoryFalso(escala: EscalaDeClasificacion | null = null): EscalaDeClasificacionRepository {
+// RF-71: con los plazos que se pasen (por defecto, los recomendados).
+function escalaRepositoryFalso(
+  escala: EscalaDeClasificacion | null = null,
+  plazos: PlazosDeRemediacion = PlazosDeRemediacion.RECOMENDADOS
+): EscalaDeClasificacionRepository {
   return {
-    obtener: jest.fn().mockResolvedValue(escala),
+    obtener: jest.fn().mockResolvedValue(escala ? { escala, plazos } : null),
     guardar: jest.fn().mockResolvedValue(undefined),
     eliminar: jest.fn().mockResolvedValue(undefined)
   };

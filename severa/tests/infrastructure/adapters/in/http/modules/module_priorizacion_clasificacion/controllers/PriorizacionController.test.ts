@@ -14,6 +14,7 @@ jest.mock('../../../../../../../../src/infrastructure/config/container', () => {
   const { TipoAccesoValue } = require('../../../../../../../../src/domain/shared/value-objects/TipoAcceso');
   const { EstadoRemediacionValue } = require('../../../../../../../../src/domain/shared/value-objects/EstadoRemediacion');
   const { EscalaDeClasificacion } = require('../../../../../../../../src/domain/shared/value-objects/EscalaDeClasificacion');
+  const { PlazosDeRemediacion } = require('../../../../../../../../src/domain/shared/value-objects/PlazosDeRemediacion');
 
   const FECHA_CARGA_MOCK = new Date('2024-01-15T00:00:00Z');
   // CVSS 7.5 = 'Alto' de verdad (no solo la etiqueta del mock): evaluarRelacionPlazoReal
@@ -31,11 +32,13 @@ jest.mock('../../../../../../../../src/infrastructure/config/container', () => {
     container: {
       generarRankingUrgenciaUseCase: {
         ejecutar: jest.fn().mockResolvedValue({
-          escala: { escala: EscalaDeClasificacion.CVSS, personalizada: false },
+          escala: { escala: EscalaDeClasificacion.CVSS, personalizada: false, plazos: PlazosDeRemediacion.RECOMENDADOS, plazosPropios: false },
           entradas: [
             { posicion: 1, vulnerabilidad: critica, nivelDeRiesgo: 'Alto' },
             { posicion: 2, vulnerabilidad: moderada, nivelDeRiesgo: 'Moderado' }
-          ]
+          ],
+          plazos: PlazosDeRemediacion.RECOMENDADOS,
+          plazosDeConsulta: false
         })
       },
       marcarEnProcesoDeRemediacionUseCase: {
@@ -90,8 +93,18 @@ describe('GET /priorizacion/ranking — RF-70/71/72/73/76', () => {
     const res = await conToken('analista-1')(conHttps(request(app).get('/priorizacion/ranking')));
 
     expect(res.status).toBe(200);
-    expect(res.body).toHaveLength(2);
-    expect(res.body[0]).toMatchObject({
+    // RF-28 / RF-69 y RF-71: la respuesta dice con qué escala y con qué plazos.
+    expect(res.body.escala).toBe('Escala CVSS (por defecto)');
+    expect(res.body.plazos).toEqual({
+      critico: 7,
+      alto: 30,
+      moderado: 90,
+      bajo: 180,
+      descripcion: 'Plazos recomendados (por defecto): Crítico 7 días, Alto 30 días, Moderado 90 días, Bajo 180 días',
+      deConsulta: false
+    });
+    expect(res.body.entradas).toHaveLength(2);
+    expect(res.body.entradas[0]).toMatchObject({
       posicion: 1,
       cve: 'CVE-2021-44228',
       cvssScore: 7.5,
@@ -102,10 +115,10 @@ describe('GET /priorizacion/ranking — RF-70/71/72/73/76', () => {
       estado: 'Pendiente'
     });
     // RF-72: diasParaParche=5 está registrado -> relacionPlazoReal aplicable.
-    expect(res.body[0].relacionPlazoReal).toMatchObject({ aplicable: true, plazoRecomendado: 30, diasReales: 5 });
+    expect(res.body.entradas[0].relacionPlazoReal).toMatchObject({ aplicable: true, plazoRecomendado: 30, diasReales: 5 });
     expect(container.generarRankingUrgenciaUseCase.ejecutar).toHaveBeenCalledWith(
       'analista-1', undefined, undefined,
-      expect.objectContaining({ plazosPersonalizados: undefined, pesoCriterio: undefined, pesoUrgencia: undefined })
+      expect.objectContaining({ plazosDeConsulta: undefined, pesoCriterio: undefined, pesoUrgencia: undefined })
     );
   });
 
@@ -116,7 +129,7 @@ describe('GET /priorizacion/ranking — RF-70/71/72/73/76', () => {
     // se agrega un caso sin días vía severidad para no reescribir el mock —
     // se verifica en cambio que el campo siempre está presente y con forma
     // consistente (aplicable true/false, nunca undefined).
-    expect(res.body[1].relacionPlazoReal.aplicable).toBe(true);
+    expect(res.body.entradas[1].relacionPlazoReal.aplicable).toBe(true);
   });
 
   test('el nivel se acepta como `nivel` y, como antes, como `severidad` (también con los nombres viejos)', async () => {
@@ -129,30 +142,42 @@ describe('GET /priorizacion/ranking — RF-70/71/72/73/76', () => {
     expect(container.generarRankingUrgenciaUseCase.ejecutar).toHaveBeenLastCalledWith('analista-1', undefined, 'Crítico', expect.anything());
   });
 
-  test('RF-28 / RF-69: el plazo y la relación con el plazo real salen de la escala que devuelve el caso de uso', async () => {
+  test('RF-28 / RF-69 y RF-71: el plazo y la relación con el plazo real salen de la escala y los plazos que devuelve el caso de uso', async () => {
     const { EscalaDeClasificacion } = jest.requireActual('../../../../../../../../src/domain/shared/value-objects/EscalaDeClasificacion');
+    const { PlazosDeRemediacion } = jest.requireActual('../../../../../../../../src/domain/shared/value-objects/PlazosDeRemediacion');
     const ejecutar = container.generarRankingUrgenciaUseCase.ejecutar as jest.Mock;
     const original = await ejecutar.getMockImplementation()?.() ?? (await ejecutar());
+    const propios = PlazosDeRemediacion.personalizados({ Crítico: 3, Alto: 15, Moderado: 60, Bajo: 120 });
     ejecutar.mockResolvedValueOnce({
-      escala: { escala: EscalaDeClasificacion.personalizada({ moderado: 4, alto: 7, critico: 7.5 }), personalizada: true },
-      entradas: [{ ...original.entradas[0], nivelDeRiesgo: 'Crítico' }]
+      escala: { escala: EscalaDeClasificacion.personalizada({ moderado: 4, alto: 7, critico: 7.5 }), personalizada: true, plazos: propios, plazosPropios: true },
+      entradas: [{ ...original.entradas[0], nivelDeRiesgo: 'Crítico' }],
+      plazos: propios,
+      plazosDeConsulta: false
     });
 
     const res = await conToken('analista-1')(conHttps(request(app).get('/priorizacion/ranking')));
 
-    expect(res.body[0]).toMatchObject({ nivelDeRiesgo: 'Crítico', plazoRecomendado: 7 });
-    expect(res.body[0].relacionPlazoReal).toMatchObject({ aplicable: true, plazoRecomendado: 7 });
+    expect(res.body.escala).toBe('Escala personalizada: Moderado desde 4.0, Alto desde 7.0, Crítico desde 7.5');
+    expect(res.body.plazos).toMatchObject({ critico: 3, descripcion: expect.stringMatching(/^Plazos propios: /), deConsulta: false });
+    expect(res.body.entradas[0]).toMatchObject({ nivelDeRiesgo: 'Crítico', plazoRecomendado: 3 });
+    expect(res.body.entradas[0].relacionPlazoReal).toMatchObject({ aplicable: true, plazoRecomendado: 3 });
   });
 
-  test('RF-71: plazoCritico/plazoAlto/plazoModerado/plazoBajo arman plazosPersonalizados', async () => {
+  test('RF-71: plazoCritico/plazoAlto/plazoModerado/plazoBajo llegan como plazos de consulta (también solo algunos)', async () => {
     const res = await conToken('analista-1')(
       conHttps(request(app).get('/priorizacion/ranking').query({ plazoCritico: 1, plazoAlto: 2, plazoModerado: 3, plazoBajo: 4 }))
     );
 
     expect(res.status).toBe(200);
-    expect(container.generarRankingUrgenciaUseCase.ejecutar).toHaveBeenCalledWith(
+    expect(container.generarRankingUrgenciaUseCase.ejecutar).toHaveBeenLastCalledWith(
       'analista-1', undefined, undefined,
-      expect.objectContaining({ plazosPersonalizados: { Crítico: 1, Alto: 2, Moderado: 3, Bajo: 4 } })
+      expect.objectContaining({ plazosDeConsulta: { Crítico: 1, Alto: 2, Moderado: 3, Bajo: 4 } })
+    );
+
+    await conToken('analista-1')(conHttps(request(app).get('/priorizacion/ranking').query({ plazoCritico: 2 })));
+    expect(container.generarRankingUrgenciaUseCase.ejecutar).toHaveBeenLastCalledWith(
+      'analista-1', undefined, undefined,
+      expect.objectContaining({ plazosDeConsulta: { Crítico: 2 } })
     );
   });
 
@@ -165,9 +190,16 @@ describe('GET /priorizacion/ranking — RF-70/71/72/73/76', () => {
     expect(container.generarRankingUrgenciaUseCase.ejecutar).not.toHaveBeenCalled();
   });
 
-  test('RF-71: un plazo negativo o cero responde 400', async () => {
+  test('RF-71: plazos de consulta que el dominio rechaza (cero, desordenados) responden 400 con su mensaje', async () => {
+    const { PlazosDeRemediacionInvalidosError } = jest.requireActual('../../../../../../../../src/domain/errors/PlazosDeRemediacionInvalidosError');
+    (container.generarRankingUrgenciaUseCase.ejecutar as jest.Mock).mockRejectedValueOnce(
+      new PlazosDeRemediacionInvalidosError('El plazo de Alto tiene que ser una cantidad entera de días, mayor que 0.')
+    );
+
     const res = await conToken('analista-1')(conHttps(request(app).get('/priorizacion/ranking').query({ plazoAlto: 0 })));
+
     expect(res.status).toBe(400);
+    expect(res.body.error).toBe('El plazo de Alto tiene que ser una cantidad entera de días, mayor que 0.');
   });
 
   test('RF-73: pesoCriterio/pesoUrgencia se propagan al caso de uso', async () => {

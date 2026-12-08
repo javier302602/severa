@@ -1,3 +1,4 @@
+import { PlazosDeRemediacion } from '../../../src/domain/shared/value-objects/PlazosDeRemediacion';
 import {
   generarInterpretacion,
   interpretarDispersion,
@@ -34,13 +35,13 @@ describe('InterpretadorDeResultados', () => {
       entradaRanking(3, 7.8, 'Alto')
     ];
 
-    const parrafos = generarInterpretacion(6, resumen, comparacion, ranking, EscalaDeClasificacion.CVSS);
+    const parrafos = generarInterpretacion(6, resumen, comparacion, ranking, EscalaDeClasificacion.CVSS, PlazosDeRemediacion.RECOMENDADOS);
 
     expect(parrafos).toEqual([
       'El CVSS promedio de las 6 vulnerabilidades analizadas es de 7.50, lo cual corresponde a un nivel de riesgo Alto (Escala CVSS (por defecto)). La mediana es de 7.80.',
       'El coeficiente de variación es de 28.00%, lo que indica dispersión moderada en la severidad de las vulnerabilidades.',
       'Las vulnerabilidades de acceso remoto presentan, en promedio, una severidad 1.25 puntos mayor (remoto: 8.90, local: 7.65), lo que sugiere priorizar la remediación de accesos remotos.',
-      'Se identificaron 2 vulnerabilidad(es) de riesgo Crítico, que según el plazo recomendado deben remediarse en un máximo de 7 días.'
+      'Se identificaron 2 vulnerabilidad(es) de riesgo Crítico, que según el plazo recomendado deben remediarse en un máximo de 7 días (Plazos recomendados (por defecto): Crítico 7 días, Alto 30 días, Moderado 90 días, Bajo 180 días).'
     ]);
   });
 
@@ -72,7 +73,15 @@ describe('InterpretadorDeResultados', () => {
 
   test('interpretarRanking indica que no hay críticas cuando no las hay', () => {
     const ranking = [entradaRanking(1, 5.5, 'Moderado')];
-    expect(interpretarRanking(ranking)).toBe('No se identificaron vulnerabilidades de riesgo Crítico en el conjunto analizado.');
+    expect(interpretarRanking(ranking, PlazosDeRemediacion.RECOMENDADOS)).toBe('No se identificaron vulnerabilidades de riesgo Crítico en el conjunto analizado.');
+  });
+
+  test('RF-71: el plazo de Crítico sale de los plazos del analista, y la frase dice cuáles', () => {
+    const ranking = [entradaRanking(1, 9.8, 'Crítico')];
+    const propios = PlazosDeRemediacion.personalizados({ Crítico: 3, Alto: 15, Moderado: 60, Bajo: 120 });
+    expect(interpretarRanking(ranking, propios)).toBe(
+      'Se identificaron 1 vulnerabilidad(es) de riesgo Crítico, que según el plazo propio del analista deben remediarse en un máximo de 3 días (Plazos propios: Crítico 3 días, Alto 15 días, Moderado 60 días, Bajo 120 días).'
+    );
   });
 
   test('RF-28 / RF-69: el nivel del CVSS promedio sale de la escala recibida', () => {

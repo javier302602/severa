@@ -25,6 +25,8 @@ function notificacionRepositoryEnMemoria(): NotificacionRepository & { registros
   };
 }
 
+const CRITERIO = 'Plazos propios: Crítico 3 días, Alto 15 días, Moderado 60 días, Bajo 120 días. Niveles de riesgo según: Escala CVSS (por defecto).';
+
 describe('ConsolaServicioDeNotificaciones — notificarPlazoExcedido (RF-76, Sprint 14)', () => {
   const vulnerabilidad = new Vulnerabilidad('1', new IdentificadorCVE('CVE-2021-44228'), new CvssScore(9.5), 'Apache Log4j', new TipoAccesoValue('Sí'));
 
@@ -32,12 +34,14 @@ describe('ConsolaServicioDeNotificaciones — notificarPlazoExcedido (RF-76, Spr
     const notificacionRepository = notificacionRepositoryEnMemoria();
     const servicio = new ConsolaServicioDeNotificaciones(notificacionRepository);
 
-    await servicio.notificarPlazoExcedido(vulnerabilidad, 'analista-7');
+    await servicio.notificarPlazoExcedido(vulnerabilidad, 'analista-7', CRITERIO);
 
     const propias = await notificacionRepository.listarPorAnalista('analista-7');
     expect(propias).toHaveLength(1);
     expect(propias[0].tipo).toBe('PlazoVencido');
     expect(propias[0].mensaje).toContain('CVE-2021-44228');
+    // RF-71: dice con qué plazos se decidió.
+    expect(propias[0].mensaje).toContain(CRITERIO);
 
     // No debe filtrarse a un analista distinto.
     const deOtro = await notificacionRepository.listarPorAnalista('analista-8');
@@ -48,7 +52,7 @@ describe('ConsolaServicioDeNotificaciones — notificarPlazoExcedido (RF-76, Spr
     const notificacionRepository = notificacionRepositoryEnMemoria();
     const servicio = new ConsolaServicioDeNotificaciones(notificacionRepository);
 
-    await servicio.notificarPlazoExcedido(vulnerabilidad);
+    await servicio.notificarPlazoExcedido(vulnerabilidad, undefined, CRITERIO);
 
     expect(notificacionRepository.guardar).not.toHaveBeenCalled();
   });
@@ -97,13 +101,14 @@ describe('ConsolaServicioDeNotificaciones — notificarPlazoProximoAVencer (RF-1
     const servicio = new ConsolaServicioDeNotificaciones(notificacionRepository);
     const vulnerabilidad = new Vulnerabilidad('1', new IdentificadorCVE('CVE-2021-44228'), new CvssScore(9.5), 'Apache Log4j', new TipoAccesoValue('Sí'));
 
-    await servicio.notificarPlazoProximoAVencer(vulnerabilidad, 'analista-7');
+    await servicio.notificarPlazoProximoAVencer(vulnerabilidad, 'analista-7', CRITERIO);
 
     const propias = await notificacionRepository.listarPorAnalista('analista-7');
     expect(propias).toHaveLength(1);
     expect(propias[0].tipo).toBe('PlazoProximoAVencer');
     expect(propias[0].mensaje).toContain('CVE-2021-44228');
     expect(propias[0].mensaje).toContain('próximo a vencer');
+    expect(propias[0].mensaje).toContain(CRITERIO);
   });
 });
 
@@ -250,18 +255,18 @@ describe('ConsolaServicioDeNotificaciones — notificarResumenDeAlertasDePlazo',
     const notificacionRepository = notificacionRepositoryEnMemoria();
     const servicio = new ConsolaServicioDeNotificaciones(notificacionRepository);
 
-    await servicio.notificarResumenDeAlertasDePlazo('analista-7', 'PlazoVencido', vulnerabilidades);
+    await servicio.notificarResumenDeAlertasDePlazo('analista-7', 'PlazoVencido', vulnerabilidades, CRITERIO);
 
     expect(notificacionRepository.registros).toHaveLength(1);
     expect(notificacionRepository.registros[0]).toMatchObject({ tipo: 'PlazoVencido', destinatario: 'analista-7', leida: false });
-    expect(notificacionRepository.registros[0].mensaje).toMatch(/^Plazo de remediación excedido en 300 vulnerabilidades: .* y 297 más\. El detalle está en Priorización\.$/);
+    expect(notificacionRepository.registros[0].mensaje).toMatch(/^Plazo de remediación excedido en 300 vulnerabilidades: .* y 297 más\. Plazos propios: Crítico 3 días, .* El detalle está en Priorización\.$/);
   });
 
   test('el resumen de "próximo a vencer" queda con su propio tipo', async () => {
     const notificacionRepository = notificacionRepositoryEnMemoria();
     const servicio = new ConsolaServicioDeNotificaciones(notificacionRepository);
 
-    await servicio.notificarResumenDeAlertasDePlazo('analista-7', 'PlazoProximoAVencer', vulnerabilidades);
+    await servicio.notificarResumenDeAlertasDePlazo('analista-7', 'PlazoProximoAVencer', vulnerabilidades, CRITERIO);
 
     expect(notificacionRepository.registros[0].tipo).toBe('PlazoProximoAVencer');
     expect(notificacionRepository.registros[0].mensaje).toMatch(/próximo a vencer/);
@@ -271,7 +276,7 @@ describe('ConsolaServicioDeNotificaciones — notificarResumenDeAlertasDePlazo',
     const notificacionRepository = notificacionRepositoryEnMemoria();
     const servicio = new ConsolaServicioDeNotificaciones(notificacionRepository);
 
-    await servicio.notificarResumenDeAlertasDePlazo('analista-7', 'PlazoVencido', []);
+    await servicio.notificarResumenDeAlertasDePlazo('analista-7', 'PlazoVencido', [], CRITERIO);
 
     expect(notificacionRepository.guardar).not.toHaveBeenCalled();
   });

@@ -1,3 +1,4 @@
+import { PlazosDeRemediacion } from '../../../../../src/domain/shared/value-objects/PlazosDeRemediacion';
 import PDFDocument from 'pdfkit';
 import { EscalaDeClasificacion } from '../../../../../src/domain/shared/value-objects/EscalaDeClasificacion';
 import { recopilarDatosDeInforme } from '../../../../../src/application/usecases/module_reportes_exportacion/RecopilarDatosDeInforme';
@@ -110,7 +111,7 @@ const FILAS_GENERICO_TIPICO = [
 ];
 
 async function contextoCvss(): Promise<ContextoInformeUniversal> {
-  const datos = await recopilarDatosDeInforme(repositorioFalso(DATASET_CVSS_TIPICO), auditoriaFalsa(), 'Analista de Prueba', 'analista-1', EscalaDeClasificacion.CVSS);
+  const datos = await recopilarDatosDeInforme(repositorioFalso(DATASET_CVSS_TIPICO), auditoriaFalsa(), 'Analista de Prueba', 'analista-1', EscalaDeClasificacion.CVSS, PlazosDeRemediacion.RECOMENDADOS);
   return { pipeline: 'cvss', datos };
 }
 
@@ -273,7 +274,8 @@ describe('InformeUniversalRF130 — Pasada 2-B (RF-130): secciones 4/10/11/12/13
       auditoriaFalsa(),
       'Analista de Prueba',
       'analista-1',
-      EscalaDeClasificacion.CVSS
+      EscalaDeClasificacion.CVSS,
+      PlazosDeRemediacion.RECOMENDADOS
     );
 
     const buffer = await renderizarInformeUniversal({ pipeline: 'cvss', datos });

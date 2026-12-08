@@ -2,6 +2,14 @@ import { Vulnerabilidad } from '../../../domain/entities/Vulnerabilidad';
 import { TipoDeAlertaDePlazo, convieneResumirAlertas } from '../../../domain/services/notificaciones/AlertasDePlazo';
 import { RegistroDeAlertasEmitidas } from '../../ports/out/notificaciones/RegistroDeAlertasEmitidas';
 import { ServicioDeNotificaciones } from '../../ports/out/notificaciones/ServicioDeNotificaciones';
+import { EscalaVigente } from '../../ports/in/module_priorizacion_clasificacion/EscalaDeClasificacionUseCases';
+
+// RF-71 / RF-76 / RF-100: con qué plazos (y con qué escala, que decide el
+// nivel de cada vulnerabilidad y por lo tanto su plazo) se decidió la
+// alerta. Va en el texto de cada notificación de plazo.
+export function criterioDeAlertas({ escala, plazos }: EscalaVigente): string {
+  return `${plazos.describir()}. ${escala.leyenda()}.`;
+}
 
 // Emite las alertas de plazo (RF-76 y RF-100) de un analista sin repetirlas.
 //
@@ -22,7 +30,10 @@ export class EmisorDeAlertasDePlazo {
   ) {}
 
   // Devuelve cuántas vulnerabilidades se alertaron por primera vez.
-  async emitir(analistaId: string, tipo: TipoDeAlertaDePlazo, vulnerabilidades: Vulnerabilidad[]): Promise<number> {
+  // `criterio`: con qué plazos y escala se decidió (criterioDeAlertas), para
+  // el texto de la notificación. Solo la configuración GUARDADA del analista
+  // llega hasta acá: un plazo de consulta nunca emite ni registra alertas.
+  async emitir(analistaId: string, tipo: TipoDeAlertaDePlazo, vulnerabilidades: Vulnerabilidad[], criterio: string): Promise<number> {
     if (vulnerabilidades.length === 0) return 0;
 
     const idsNuevos = await this.registroDeAlertasEmitidas.registrarNuevas(
@@ -37,13 +48,13 @@ export class EmisorDeAlertasDePlazo {
 
     try {
       if (convieneResumirAlertas(nuevas.length)) {
-        await this.servicioDeNotificaciones.notificarResumenDeAlertasDePlazo(analistaId, tipo, nuevas);
+        await this.servicioDeNotificaciones.notificarResumenDeAlertasDePlazo(analistaId, tipo, nuevas, criterio);
       } else {
         for (const vulnerabilidad of nuevas) {
           if (tipo === 'PlazoVencido') {
-            await this.servicioDeNotificaciones.notificarPlazoExcedido(vulnerabilidad, analistaId);
+            await this.servicioDeNotificaciones.notificarPlazoExcedido(vulnerabilidad, analistaId, criterio);
           } else {
-            await this.servicioDeNotificaciones.notificarPlazoProximoAVencer(vulnerabilidad, analistaId);
+            await this.servicioDeNotificaciones.notificarPlazoProximoAVencer(vulnerabilidad, analistaId, criterio);
           }
         }
       }

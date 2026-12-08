@@ -20,7 +20,17 @@ export interface RangoDeNivel {
   menorQue: number | null;
 }
 
+// RF-71 / RF-100: en cuántos días se remedia cada nivel. Claves sin tilde,
+// como los cortes.
+export interface PlazosDeRemediacion {
+  critico: number;
+  alto: number;
+  moderado: number;
+  bajo: number;
+}
+
 export interface EscalaDeClasificacion {
+  // false: rigen los cortes de CVSS.
   personalizada: boolean;
   cortes: CortesDeClasificacion;
   rangos: RangoDeNivel[];
@@ -28,10 +38,21 @@ export interface EscalaDeClasificacion {
   // personalizada: …").
   descripcion: string;
   cortesCvss: CortesDeClasificacion;
+  // false: rigen los plazos recomendados.
+  plazosPropios: boolean;
+  plazos: PlazosDeRemediacion;
+  // "Plazos recomendados (por defecto): …" o "Plazos propios: …".
+  descripcionPlazos: string;
+  plazosRecomendados: PlazosDeRemediacion;
+}
+
+// Lo que se guarda desde Perfil: los cortes y los plazos, juntos.
+export interface ConfiguracionDeEscala extends CortesDeClasificacion {
+  plazos: PlazosDeRemediacion;
 }
 
 export const escalaService = {
   obtener: (): Promise<EscalaDeClasificacion> => httpClient.get('/escala-clasificacion'),
-  guardar: (cortes: CortesDeClasificacion): Promise<EscalaDeClasificacion> => httpClient.put('/escala-clasificacion', cortes),
+  guardar: (configuracion: ConfiguracionDeEscala): Promise<EscalaDeClasificacion> => httpClient.put('/escala-clasificacion', configuracion),
   volverACvss: (): Promise<EscalaDeClasificacion> => httpClient.delete('/escala-clasificacion')
 };

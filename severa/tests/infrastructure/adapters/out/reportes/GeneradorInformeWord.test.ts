@@ -1,3 +1,4 @@
+import { PlazosDeRemediacion } from '../../../../../src/domain/shared/value-objects/PlazosDeRemediacion';
 import JSZip from 'jszip';
 import { EscalaDeClasificacion } from '../../../../../src/domain/shared/value-objects/EscalaDeClasificacion';
 import { HeadingLevel } from 'docx';
@@ -93,7 +94,7 @@ describe('GeneradorInformeWord — gráficos incrustados como imagen (bug real)'
       new Vulnerabilidad('3', new IdentificadorCVE('CVE-2021-34527'), new CvssScore(7.8), 'Microsoft Windows', new TipoAccesoValue('No'), 12, 'Microsoft Windows', 'EoP'),
       new Vulnerabilidad('4', new IdentificadorCVE('CVE-2021-35587'), new CvssScore(5.5), 'OpenSSL', new TipoAccesoValue('No'), 20, 'OpenSSL', 'DoS')
     ];
-    const datos = await recopilarDatosDeInforme(repositorioFalso(dataset), auditoriaFalsa(), 'Analista de Prueba', 'analista-1', EscalaDeClasificacion.CVSS);
+    const datos = await recopilarDatosDeInforme(repositorioFalso(dataset), auditoriaFalsa(), 'Analista de Prueba', 'analista-1', EscalaDeClasificacion.CVSS, PlazosDeRemediacion.RECOMENDADOS);
 
     const buffer = await new GeneradorInformeWord().generar(datos);
 
@@ -126,7 +127,7 @@ describe('GeneradorInformeWord — Pasada 2-D, Paso 1 (RF-130, CVSS)', () => {
   });
 
   test('CVSS: cada heading() de nivel 1 se llama en el mismo orden y con el mismo título que el mapeo (2-20, sin contar Portada)', async () => {
-    const datos = await recopilarDatosDeInforme(repositorioFalso(DATASET_CVSS_TIPICO), auditoriaFalsa(), 'Analista de Prueba', 'analista-1', EscalaDeClasificacion.CVSS);
+    const datos = await recopilarDatosDeInforme(repositorioFalso(DATASET_CVSS_TIPICO), auditoriaFalsa(), 'Analista de Prueba', 'analista-1', EscalaDeClasificacion.CVSS, PlazosDeRemediacion.RECOMENDADOS);
 
     await new GeneradorInformeWord().generar(datos);
 
@@ -139,7 +140,7 @@ describe('GeneradorInformeWord — Pasada 2-D, Paso 1 (RF-130, CVSS)', () => {
   });
 
   test('CVSS §18 Conclusiones: el contenido migrado de "Aplicación práctica" (nivel de riesgo, % urgente, tiempo de parche, ranking top 10) llegó a su nuevo lugar, sin repetir la pregunta 3 (ya en §14)', async () => {
-    const datos = await recopilarDatosDeInforme(repositorioFalso(DATASET_CVSS_TIPICO), auditoriaFalsa(), 'Analista de Prueba', 'analista-1', EscalaDeClasificacion.CVSS);
+    const datos = await recopilarDatosDeInforme(repositorioFalso(DATASET_CVSS_TIPICO), auditoriaFalsa(), 'Analista de Prueba', 'analista-1', EscalaDeClasificacion.CVSS, PlazosDeRemediacion.RECOMENDADOS);
     const r = datos.resumenEstadistico;
 
     const buffer = await new GeneradorInformeWord().generar(datos);
@@ -171,7 +172,7 @@ describe('GeneradorInformeWord — Pasada 2-D, Paso 1 (RF-130, CVSS)', () => {
 
   test('con el mínimo de vulnerabilidades que EstadisticaDescriptiva acepta (n=2) no explota', async () => {
     const dataset = [vuln('1', 'CVE-2023-00001', 8.0, 'Software A', 'Sí', 4), vuln('2', 'CVE-2023-00002', 8.0, 'Software B', 'No', 40)];
-    const datos = await recopilarDatosDeInforme(repositorioFalso(dataset), auditoriaFalsa(), 'Analista de Prueba', 'analista-1', EscalaDeClasificacion.CVSS);
+    const datos = await recopilarDatosDeInforme(repositorioFalso(dataset), auditoriaFalsa(), 'Analista de Prueba', 'analista-1', EscalaDeClasificacion.CVSS, PlazosDeRemediacion.RECOMENDADOS);
 
     const buffer = await new GeneradorInformeWord().generar(datos);
 
@@ -324,7 +325,7 @@ describe('GeneradorInformeWord — interlineado compatible con LibreOffice (bug 
   }
 
   test('informe CVSS: el interlineado por defecto declara lineRule="auto"', async () => {
-    const datos = await recopilarDatosDeInforme(repositorioFalso(DATASET_CVSS_TIPICO), auditoriaFalsa(), 'Analista de Prueba', 'analista-1', EscalaDeClasificacion.CVSS);
+    const datos = await recopilarDatosDeInforme(repositorioFalso(DATASET_CVSS_TIPICO), auditoriaFalsa(), 'Analista de Prueba', 'analista-1', EscalaDeClasificacion.CVSS, PlazosDeRemediacion.RECOMENDADOS);
 
     const espaciado = await espaciadoPorDefecto(await new GeneradorInformeWord().generar(datos));
 
@@ -345,7 +346,7 @@ describe('GeneradorInformeWord — interlineado compatible con LibreOffice (bug 
 // lado PDF, verificados en el .docx real.
 describe('GeneradorInformeWord — citas entre secciones y fechas', () => {
   test('CVSS §12: las citas usan la numeración de la plantilla de 20 secciones', async () => {
-    const datos = await recopilarDatosDeInforme(repositorioFalso(DATASET_CVSS_TIPICO), auditoriaFalsa(), 'Analista de Prueba', 'analista-1', EscalaDeClasificacion.CVSS);
+    const datos = await recopilarDatosDeInforme(repositorioFalso(DATASET_CVSS_TIPICO), auditoriaFalsa(), 'Analista de Prueba', 'analista-1', EscalaDeClasificacion.CVSS, PlazosDeRemediacion.RECOMENDADOS);
 
     const texto = (await textosDeDocx(await new GeneradorInformeWord().generar(datos))).join(' | ');
 
@@ -359,7 +360,7 @@ describe('GeneradorInformeWord — citas entre secciones y fechas', () => {
   });
 
   test('CVSS: las limitaciones conocidas ya no nombran a SEVERA (rebrand a SIADE)', async () => {
-    const datos = await recopilarDatosDeInforme(repositorioFalso(DATASET_CVSS_TIPICO), auditoriaFalsa(), 'Analista de Prueba', 'analista-1', EscalaDeClasificacion.CVSS);
+    const datos = await recopilarDatosDeInforme(repositorioFalso(DATASET_CVSS_TIPICO), auditoriaFalsa(), 'Analista de Prueba', 'analista-1', EscalaDeClasificacion.CVSS, PlazosDeRemediacion.RECOMENDADOS);
 
     const texto = (await textosDeDocx(await new GeneradorInformeWord().generar(datos))).join(' | ');
 

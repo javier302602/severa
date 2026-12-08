@@ -1,3 +1,4 @@
+import { PlazosDeRemediacion } from '../../../../../src/domain/shared/value-objects/PlazosDeRemediacion';
 import { GeneradorInformePDF } from '../../../../../src/infrastructure/adapters/out/reportes/GeneradorInformePDF';
 import { EscalaDeClasificacion } from '../../../../../src/domain/shared/value-objects/EscalaDeClasificacion';
 import { recopilarDatosDeInforme } from '../../../../../src/application/usecases/module_reportes_exportacion/RecopilarDatosDeInforme';
@@ -78,7 +79,7 @@ const DATASET_TIPICO = [
 
 describe('GeneradorInformePDF — informe CVSS (RF-77/RF-82)', () => {
   test('camino feliz: genera un PDF real con las 12 secciones del informe completo', async () => {
-    const datos = await recopilarDatosDeInforme(repositorioFalso(DATASET_TIPICO), auditoriaFalsa(), 'Analista de Prueba', 'analista-1', EscalaDeClasificacion.CVSS);
+    const datos = await recopilarDatosDeInforme(repositorioFalso(DATASET_TIPICO), auditoriaFalsa(), 'Analista de Prueba', 'analista-1', EscalaDeClasificacion.CVSS, PlazosDeRemediacion.RECOMENDADOS);
 
     const buffer = await new GeneradorInformePDF().generarInformeCompleto(datos);
 
@@ -88,7 +89,7 @@ describe('GeneradorInformePDF — informe CVSS (RF-77/RF-82)', () => {
   });
 
   test('resumen ejecutivo: genera un PDF real en su versión resumida (RF-82)', async () => {
-    const datos = await recopilarDatosDeInforme(repositorioFalso(DATASET_TIPICO), auditoriaFalsa(), 'Analista de Prueba', 'analista-1', EscalaDeClasificacion.CVSS);
+    const datos = await recopilarDatosDeInforme(repositorioFalso(DATASET_TIPICO), auditoriaFalsa(), 'Analista de Prueba', 'analista-1', EscalaDeClasificacion.CVSS, PlazosDeRemediacion.RECOMENDADOS);
 
     const buffer = await new GeneradorInformePDF().generarResumenEjecutivo(datos);
 
@@ -97,7 +98,7 @@ describe('GeneradorInformePDF — informe CVSS (RF-77/RF-82)', () => {
 
   test('con el mínimo de vulnerabilidades que EstadisticaDescriptiva acepta (n=2) no explota', async () => {
     const dataset = [vuln('1', 'CVE-2023-00001', 8.0, 'Software A', 'Sí', 4), vuln('2', 'CVE-2023-00002', 8.0, 'Software B', 'No', 40)];
-    const datos = await recopilarDatosDeInforme(repositorioFalso(dataset), auditoriaFalsa(), 'Analista de Prueba', 'analista-1', EscalaDeClasificacion.CVSS);
+    const datos = await recopilarDatosDeInforme(repositorioFalso(dataset), auditoriaFalsa(), 'Analista de Prueba', 'analista-1', EscalaDeClasificacion.CVSS, PlazosDeRemediacion.RECOMENDADOS);
 
     const buffer = await new GeneradorInformePDF().generarInformeCompleto(datos);
 
@@ -109,7 +110,7 @@ describe('GeneradorInformePDF — informe CVSS (RF-77/RF-82)', () => {
       vuln('1', 'CVE-2023-00001', 8.0, 'Software A', undefined, 4),
       vuln('2', 'CVE-2023-00002', 6.0, 'Software B', undefined, 10)
     ];
-    const datos = await recopilarDatosDeInforme(repositorioFalso(dataset), auditoriaFalsa(), 'Analista de Prueba', 'analista-1', EscalaDeClasificacion.CVSS);
+    const datos = await recopilarDatosDeInforme(repositorioFalso(dataset), auditoriaFalsa(), 'Analista de Prueba', 'analista-1', EscalaDeClasificacion.CVSS, PlazosDeRemediacion.RECOMENDADOS);
     expect(datos.graficos.boxplotPorAcceso).toEqual({ remoto: null, local: null });
 
     const buffer = await new GeneradorInformePDF().generarInformeCompleto(datos);
@@ -122,7 +123,7 @@ describe('GeneradorInformePDF — informe CVSS (RF-77/RF-82)', () => {
       vuln('1', 'CVE-2023-00001', 8.0, 'Software A', 'Sí'),
       vuln('2', 'CVE-2023-00002', 6.0, 'Software B', 'No')
     ];
-    const datos = await recopilarDatosDeInforme(repositorioFalso(dataset), auditoriaFalsa(), 'Analista de Prueba', 'analista-1', EscalaDeClasificacion.CVSS);
+    const datos = await recopilarDatosDeInforme(repositorioFalso(dataset), auditoriaFalsa(), 'Analista de Prueba', 'analista-1', EscalaDeClasificacion.CVSS, PlazosDeRemediacion.RECOMENDADOS);
     expect(datos.graficos.dispersionCvssDias.puntos).toEqual([]);
     expect(datos.graficos.histogramaDiasParche.bins).toEqual([]);
 
@@ -136,7 +137,7 @@ describe('GeneradorInformePDF — informe CVSS (RF-77/RF-82)', () => {
       vuln('1', 'CVE-2023-00001', 8.0, 'Software A', 'Sí', 4),
       vuln('2', 'CVE-2023-00002', 6.0, 'Software B', 'No', 10)
     ];
-    const datos = await recopilarDatosDeInforme(repositorioFalso(dataset), auditoriaFalsa(), 'Analista de Prueba', 'analista-1', EscalaDeClasificacion.CVSS);
+    const datos = await recopilarDatosDeInforme(repositorioFalso(dataset), auditoriaFalsa(), 'Analista de Prueba', 'analista-1', EscalaDeClasificacion.CVSS, PlazosDeRemediacion.RECOMENDADOS);
     expect(datos.graficos.topTipos).toEqual([]);
     expect(datos.graficos.totalTiposSinClasificar).toBe(2);
 
@@ -147,7 +148,7 @@ describe('GeneradorInformePDF — informe CVSS (RF-77/RF-82)', () => {
 
   test('con un registro de auditoría real de importación (origenYCalidad con dato, no null) no explota', async () => {
     const registro = new RegistroAuditoria('a1', 'analista-1', 'ImportarDataset', '10 importados, 0 rechazados', new Date('2026-01-01'));
-    const datos = await recopilarDatosDeInforme(repositorioFalso(DATASET_TIPICO), auditoriaFalsa([registro]), 'Analista de Prueba', 'analista-1', EscalaDeClasificacion.CVSS);
+    const datos = await recopilarDatosDeInforme(repositorioFalso(DATASET_TIPICO), auditoriaFalsa([registro]), 'Analista de Prueba', 'analista-1', EscalaDeClasificacion.CVSS, PlazosDeRemediacion.RECOMENDADOS);
     expect(datos.origenYCalidad.ultimoCambioRegistrado).not.toBeNull();
 
     const buffer = await new GeneradorInformePDF().generarInformeCompleto(datos);
@@ -159,7 +160,7 @@ describe('GeneradorInformePDF — informe CVSS (RF-77/RF-82)', () => {
     const dataset = Array.from({ length: 305 }, (_, i) =>
       vuln(String(i), `CVE-2023-${String(10000 + i)}`, 4 + (i % 6), `Software ${i % 20}`, i % 2 === 0 ? 'Sí' : 'No', i % 30, i % 3 === 0 ? 'RCE' : undefined)
     );
-    const datos = await recopilarDatosDeInforme(repositorioFalso(dataset), auditoriaFalsa(), 'Analista de Prueba', 'analista-1', EscalaDeClasificacion.CVSS);
+    const datos = await recopilarDatosDeInforme(repositorioFalso(dataset), auditoriaFalsa(), 'Analista de Prueba', 'analista-1', EscalaDeClasificacion.CVSS, PlazosDeRemediacion.RECOMENDADOS);
     expect(datos.anexoDataset.esMuestra).toBe(true);
     expect(datos.anexoDataset.tamanoOriginal).toBe(305);
 
@@ -176,7 +177,7 @@ describe('GeneradorInformePDF — informe CVSS (RF-77/RF-82)', () => {
       vuln('4', 'CVE-2023-00004', 7.0, 'Software D', 'No', 10),
       vuln('5', 'CVE-2023-00005', 9.0, 'Software E', 'Sí', 20)
     ];
-    const datos = await recopilarDatosDeInforme(repositorioFalso(dataset), auditoriaFalsa(), 'Analista de Prueba', 'analista-1', EscalaDeClasificacion.CVSS);
+    const datos = await recopilarDatosDeInforme(repositorioFalso(dataset), auditoriaFalsa(), 'Analista de Prueba', 'analista-1', EscalaDeClasificacion.CVSS, PlazosDeRemediacion.RECOMENDADOS);
     expect(datos.resumenEstadistico.moda.length).toBeGreaterThan(1);
 
     const buffer = await new GeneradorInformePDF().generarInformeCompleto(datos);
@@ -185,7 +186,7 @@ describe('GeneradorInformePDF — informe CVSS (RF-77/RF-82)', () => {
   });
 
   test('con interpretación y limitaciones conocidas vacías no explota (secciones de Conclusiones sin ítems)', async () => {
-    const datosBase = await recopilarDatosDeInforme(repositorioFalso(DATASET_TIPICO), auditoriaFalsa(), 'Analista de Prueba', 'analista-1', EscalaDeClasificacion.CVSS);
+    const datosBase = await recopilarDatosDeInforme(repositorioFalso(DATASET_TIPICO), auditoriaFalsa(), 'Analista de Prueba', 'analista-1', EscalaDeClasificacion.CVSS, PlazosDeRemediacion.RECOMENDADOS);
     const datos = { ...datosBase, interpretacion: [], limitacionesConocidas: [] };
 
     const buffer = await new GeneradorInformePDF().generarInformeCompleto(datos);

@@ -1,13 +1,18 @@
 import { CortesDeClasificacion, EscalaDeClasificacion } from '../../../../domain/shared/value-objects/EscalaDeClasificacion';
 import { Vulnerabilidad } from '../../../../domain/entities/Vulnerabilidad';
 import { NivelDeRiesgo } from '../../../../domain/shared/value-objects/NivelDeRiesgo';
+import { DiasPorNivel, PlazosDeRemediacion } from '../../../../domain/shared/value-objects/PlazosDeRemediacion';
 
 // RF-28 / RF-69 (Modo B): la escala con la que se clasifica el catálogo del
-// analista.
+// analista, y RF-71 / RF-100: los plazos de remediación por nivel. Se
+// configuran juntos, en la misma sección del perfil.
 export interface EscalaVigente {
   escala: EscalaDeClasificacion;
-  // false: no configuró ninguna y rige la de CVSS.
+  // false: rigen los cortes de CVSS.
   personalizada: boolean;
+  plazos: PlazosDeRemediacion;
+  // false: rigen los plazos recomendados (7 / 30 / 90 / 180 días).
+  plazosPropios: boolean;
 }
 
 export interface ObtenerEscalaDeClasificacionUseCase {
@@ -21,12 +26,14 @@ export interface ResultadoCambioDeEscala extends EscalaVigente {
 }
 
 export interface GuardarEscalaDeClasificacionUseCase {
-  // Lanza EscalaDeClasificacionInvalidaError si los cortes no sirven.
-  ejecutar(analistaId: string, cortes: CortesDeClasificacion): Promise<ResultadoCambioDeEscala>;
+  // Lanza EscalaDeClasificacionInvalidaError si los cortes no sirven, y
+  // PlazosDeRemediacionInvalidosError si los plazos no sirven. Sin `plazos`,
+  // se conservan los que regían.
+  ejecutar(analistaId: string, cortes: CortesDeClasificacion, plazos?: DiasPorNivel): Promise<ResultadoCambioDeEscala>;
 }
 
 export interface RestablecerEscalaDeClasificacionUseCase {
-  // Vuelve a la escala CVSS.
+  // Vuelve a la escala CVSS y a los plazos recomendados.
   ejecutar(analistaId: string): Promise<ResultadoCambioDeEscala>;
 }
 

@@ -6,7 +6,10 @@ import { IdentificadorCVE } from '../../../src/domain/shared/value-objects/Ident
 import { CvssScore } from '../../../src/domain/shared/value-objects/CvssScore';
 import { TipoAccesoValue } from '../../../src/domain/shared/value-objects/TipoAcceso';
 import { EstadoRemediacionValue } from '../../../src/domain/shared/value-objects/EstadoRemediacion';
-import { emisorDeAlertasDePrueba } from '../../dobles/RegistroDeAlertasEmitidasEnMemoria';
+import { RegistroDeAlertasEmitidasEnMemoria, emisorDeAlertasDePrueba } from '../../dobles/RegistroDeAlertasEmitidasEnMemoria';
+import { EmisorDeAlertasDePlazo } from '../../../src/application/usecases/module_notificaciones_alertas/EmisorDeAlertasDePlazo';
+import { PlazosDeRemediacion } from '../../../src/domain/shared/value-objects/PlazosDeRemediacion';
+import { PlazosDeRemediacionInvalidosError } from '../../../src/domain/errors/PlazosDeRemediacionInvalidosError';
 import { EscalaDeClasificacionRepositoryEnMemoria } from '../../dobles/EscalaDeClasificacionRepositoryEnMemoria';
 import { EscalaDeClasificacion } from '../../../src/domain/shared/value-objects/EscalaDeClasificacion';
 import { VariableDeConsultaInvalidaError } from '../../../src/domain/errors/VariableDeConsultaInvalidaError';
@@ -120,7 +123,8 @@ describe('GenerarRankingUrgencia', () => {
     expect(servicioDeNotificaciones.notificarPlazoExcedido).toHaveBeenCalledTimes(1);
     expect(servicioDeNotificaciones.notificarPlazoExcedido).toHaveBeenCalledWith(
       expect.objectContaining({ cve: expect.objectContaining({ valor: 'CVE-2021-44228' }) }),
-      'analista-1'
+      'analista-1',
+      expect.stringContaining('Plazos recomendados (por defecto)')
     );
   });
 
@@ -148,7 +152,8 @@ describe('GenerarRankingUrgencia', () => {
 
     expect(servicioDeNotificaciones.notificarPlazoExcedido).toHaveBeenCalledWith(
       expect.objectContaining({ cve: expect.objectContaining({ valor: 'CVE-2021-44228' }) }),
-      'analista-7'
+      'analista-7',
+      expect.stringContaining('Plazos recomendados (por defecto)')
     );
   });
 
@@ -247,7 +252,8 @@ describe('GenerarRankingUrgencia', () => {
     expect(servicioDeNotificaciones.notificarPlazoExcedido).toHaveBeenCalledTimes(2);
     expect(servicioDeNotificaciones.notificarPlazoExcedido).toHaveBeenLastCalledWith(
       expect.objectContaining({ id: '2' }),
-      'analista-1'
+      'analista-1',
+      expect.stringContaining('Plazos recomendados (por defecto)')
     );
   });
 
@@ -304,36 +310,80 @@ describe('GenerarRankingUrgencia', () => {
     expect(servicioDeNotificaciones.notificarPlazoExcedido).toHaveBeenCalledTimes(2);
   });
 
-  // RF-71 (auditoría M-09, frente B): plazosPersonalizados llega hasta
-  // estaPlazoExcedido, no solo hasta el display — decide si RF-76 dispara.
-  test('con plazosPersonalizados más estricto, dispara la alerta de plazo excedido antes que el default', async () => {
+  // RF-71 / RF-76 (tanda f, defecto encontrado por Angel el 2026-10-10): los
+  // plazos que llegan en la petición son SOLO de consulta. Antes decidían qué
+  // se avisaba como vencido y lo registraban en alertas_emitidas: una consulta
+  // con plazos cortos marcaba como avisadas vulnerabilidades que todavía no
+  // vencían, y cuando vencía el plazo real ya no se avisaba.
+  describe('plazos de consulta vs. plazos guardados (RF-71 / RF-76)', () => {
     const fechaCarga = new Date('2026-01-01T00:00:00Z');
-    // Crítico, cargada hace 2 días — dentro del plazo default (7 días), pero
-    // fuera de un plazo personalizado de 1 día.
-    jest.useFakeTimers().setSystemTime(new Date('2026-01-03T00:00:00Z'));
-    const vulnerabilidad = new Vulnerabilidad(
-      '1', new IdentificadorCVE('CVE-2021-44228'), new CvssScore(9.5), 'Apache Log4j',
-      new TipoAccesoValue('Sí'), 5, undefined, undefined, undefined, fechaCarga
-    );
+    const critica = () =>
+      new Vulnerabilidad('1', new IdentificadorCVE('CVE-2021-44228'), new CvssScore(9.5), 'Apache Log4j', new TipoAccesoValue('Sí'), 5, undefined, undefined, undefined, fechaCarga);
 
-    const repo = repoFalso([vulnerabilidad]);
-    const servicioDeNotificaciones: ServicioDeNotificaciones = {
-      notificarPlazoExcedido: jest.fn().mockResolvedValue(undefined),
-      notificarPlazoProximoAVencer: jest.fn().mockResolvedValue(undefined),
-      notificarVulnerabilidadCritica: jest.fn().mockResolvedValue(undefined),
-      notificarInformeListo: jest.fn().mockResolvedValue(undefined),
-      notificarActualizacionDisponible: jest.fn().mockResolvedValue(undefined),
-      notificarPerfilActualizado: jest.fn().mockResolvedValue(undefined),
-      notificarLimpiezaCompletada: jest.fn().mockResolvedValue(undefined),
-      notificarResumenDeAlertasDePlazo: jest.fn().mockResolvedValue(undefined),
-      notificarImportacionCompletada: jest.fn().mockResolvedValue(undefined)
-    };
-    const usecase = new GenerarRankingUrgencia(repo, emisorDeAlertasDePrueba(servicioDeNotificaciones), new EscalaDeClasificacionRepositoryEnMemoria());
+    afterEach(() => jest.useRealTimers());
 
-    await usecase.ejecutar('analista-1', undefined, undefined, { plazosPersonalizados: { Crítico: 1, Alto: 30, Moderado: 90, Bajo: 180 } });
+    test('una consulta con plazos cortos por parámetro no gasta alertas, y cuando el plazo guardado vence, la alerta sale', async () => {
+      const registro = new RegistroDeAlertasEmitidasEnMemoria();
+      const servicio = servicioFalsoSimple() as jest.Mocked<ServicioDeNotificaciones>;
+      const usecase = new GenerarRankingUrgencia(
+        repoFalso([critica()]),
+        new EmisorDeAlertasDePlazo(registro, servicio),
+        new EscalaDeClasificacionRepositoryEnMemoria()
+      );
 
-    expect(servicioDeNotificaciones.notificarPlazoExcedido).toHaveBeenCalledTimes(1);
-    jest.useRealTimers();
+      // Día 2: con un plazo de consulta de 1 día para Crítico estaría vencida,
+      // pero el plazo guardado (el recomendado, 7 días) no venció.
+      jest.useFakeTimers().setSystemTime(new Date('2026-01-03T00:00:00Z'));
+      const consulta = await usecase.ejecutar('analista-1', undefined, undefined, { plazosDeConsulta: { Crítico: 1 } });
+
+      // La consulta muestra sus plazos (completados con los guardados)...
+      expect(consulta.plazosDeConsulta).toBe(true);
+      expect(consulta.plazos.dias).toEqual({ Crítico: 1, Alto: 30, Moderado: 90, Bajo: 180 });
+      // ...pero no avisa ni registra nada.
+      expect(servicio.notificarPlazoExcedido).not.toHaveBeenCalled();
+      expect(servicio.notificarResumenDeAlertasDePlazo).not.toHaveBeenCalled();
+      expect(registro.emitidas.size).toBe(0);
+
+      // Día 9: venció el plazo guardado (7 días). La alerta sale.
+      jest.setSystemTime(new Date('2026-01-09T00:00:00Z'));
+      const real = await usecase.ejecutar('analista-1');
+      expect(real.plazosDeConsulta).toBe(false);
+      expect(servicio.notificarPlazoExcedido).toHaveBeenCalledTimes(1);
+      expect(registro.emitidas.size).toBe(1);
+    });
+
+    test('los plazos GUARDADOS sí emiten: con Crítico en 1 día guardado, al día 2 la alerta sale y dice con qué plazos', async () => {
+      jest.useFakeTimers().setSystemTime(new Date('2026-01-03T00:00:00Z'));
+      const servicio = servicioFalsoSimple() as jest.Mocked<ServicioDeNotificaciones>;
+      const escalas = new EscalaDeClasificacionRepositoryEnMemoria();
+      await escalas.guardar('analista-1', {
+        escala: EscalaDeClasificacion.CVSS,
+        plazos: PlazosDeRemediacion.personalizados({ Crítico: 1, Alto: 30, Moderado: 90, Bajo: 180 })
+      });
+      const usecase = new GenerarRankingUrgencia(repoFalso([critica()]), emisorDeAlertasDePrueba(servicio), escalas);
+
+      const ranking = await usecase.ejecutar('analista-1');
+
+      expect(ranking.plazos.diasPara('Crítico')).toBe(1);
+      expect(servicio.notificarPlazoExcedido).toHaveBeenCalledWith(
+        expect.objectContaining({ id: '1' }),
+        'analista-1',
+        'Plazos propios: Crítico 1 día, Alto 30 días, Moderado 90 días, Bajo 180 días. Niveles de riesgo según: Escala CVSS (por defecto).'
+      );
+    });
+
+    test('plazos de consulta inválidos (un nivel más grave con plazo más largo) no generan nada', async () => {
+      jest.useFakeTimers().setSystemTime(new Date('2026-06-01T00:00:00Z'));
+      const servicio = servicioFalsoSimple() as jest.Mocked<ServicioDeNotificaciones>;
+      const repo = repoFalso([critica()]);
+      const usecase = new GenerarRankingUrgencia(repo, emisorDeAlertasDePrueba(servicio), new EscalaDeClasificacionRepositoryEnMemoria());
+
+      await expect(usecase.ejecutar('analista-1', undefined, undefined, { plazosDeConsulta: { Crítico: 40 } })).rejects.toThrow(
+        PlazosDeRemediacionInvalidosError
+      );
+      expect(repo.listar).not.toHaveBeenCalled();
+      expect(servicio.notificarPlazoExcedido).not.toHaveBeenCalled();
+    });
   });
 
   // RF-73: pesoCriterio/pesoUrgencia llegan hasta generarRanking — se
@@ -389,6 +439,38 @@ describe('GenerarRankingUrgencia', () => {
       expect(servicio.notificarPlazoExcedido).not.toHaveBeenCalled();
 
       await usecase.ejecutar('analista-1');
+      expect(servicio.notificarResumenDeAlertasDePlazo).toHaveBeenCalledTimes(1);
+      expect(servicio.notificarPlazoExcedido).not.toHaveBeenCalled();
+    });
+
+    test('si cientos pasan a vencidas por plazos guardados nuevos, llega UNA notificación de resumen, y evaluar de nuevo no produce ninguna', async () => {
+      // 300 de CVSS 9.5 cargadas hace 10 días: Crítico, con 7 días ya vencidas;
+      // con Crítico en 14 días guardado, todavía no.
+      const catalogo = Array.from({ length: 300 }, (_, i) => cargadaEl(String(i), 9.5, diezDiasAtras));
+      const servicio = servicioFalsoSimple() as jest.Mocked<ServicioDeNotificaciones>;
+      const escalas = new EscalaDeClasificacionRepositoryEnMemoria();
+      const conPlazos = (critico: number) => ({
+        escala: EscalaDeClasificacion.CVSS,
+        plazos: PlazosDeRemediacion.personalizados({ Crítico: critico, Alto: 30, Moderado: 90, Bajo: 180 })
+      });
+      await escalas.guardar('analista-1', conPlazos(14));
+      const usecase = new GenerarRankingUrgencia(repoFalso(catalogo), emisorDeAlertasDePrueba(servicio), escalas);
+
+      await usecase.ejecutar('analista-1');
+      expect(servicio.notificarResumenDeAlertasDePlazo).not.toHaveBeenCalled();
+      expect(servicio.notificarPlazoExcedido).not.toHaveBeenCalled();
+
+      // El analista guarda Crítico en 5 días: las 300 pasan a vencidas.
+      await escalas.guardar('analista-1', conPlazos(5));
+      await usecase.ejecutar('analista-1');
+      expect(servicio.notificarResumenDeAlertasDePlazo).toHaveBeenCalledTimes(1);
+      expect(servicio.notificarResumenDeAlertasDePlazo.mock.calls[0][2]).toHaveLength(300);
+      expect(servicio.notificarResumenDeAlertasDePlazo.mock.calls[0][3]).toContain('Plazos propios: Crítico 5 días');
+      expect(servicio.notificarPlazoExcedido).not.toHaveBeenCalled();
+
+      // Evaluar de nuevo (otra visita al ranking) no produce ninguna.
+      await usecase.ejecutar('analista-1');
+      await usecase.ejecutar('analista-1', undefined, undefined, { plazosDeConsulta: { Crítico: 1 } });
       expect(servicio.notificarResumenDeAlertasDePlazo).toHaveBeenCalledTimes(1);
       expect(servicio.notificarPlazoExcedido).not.toHaveBeenCalled();
     });

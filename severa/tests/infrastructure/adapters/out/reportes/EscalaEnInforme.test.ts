@@ -1,3 +1,4 @@
+import { PlazosDeRemediacion } from '../../../../../src/domain/shared/value-objects/PlazosDeRemediacion';
 import PDFDocument from 'pdfkit';
 import ExcelJS from 'exceljs';
 import { EscalaDeClasificacion } from '../../../../../src/domain/shared/value-objects/EscalaDeClasificacion';
@@ -13,7 +14,8 @@ import {
   contarCriticoOAlto,
   notaDeReferenciaCvss,
   parrafosDeEscala,
-  tablaDeRangosDeEscala
+  tablaDeRangosDeEscala,
+  leyendaDeRanking
 } from '../../../../../src/infrastructure/adapters/out/reportes/EscalaEnInforme';
 import { renderizarInformeUniversal } from '../../../../../src/infrastructure/adapters/out/reportes/InformeUniversalRF130';
 import { GeneradorInformePDF } from '../../../../../src/infrastructure/adapters/out/reportes/GeneradorInformePDF';
@@ -40,7 +42,7 @@ const CATALOGO = [vuln('1', 8.6, 'Sí', 3), vuln('2', 8.9, 'No', 10), vuln('3', 
 async function datosCon(escala: EscalaDeClasificacion): Promise<DatosInforme> {
   const repositorio = { listar: jest.fn().mockResolvedValue(CATALOGO) } as unknown as VulnerabilidadRepository;
   const auditoria: AuditoriaRepository = { registrar: jest.fn(), listar: jest.fn().mockResolvedValue([]) };
-  return recopilarDatosDeInforme(repositorio, auditoria, 'Analista de Prueba', 'analista-1', escala);
+  return recopilarDatosDeInforme(repositorio, auditoria, 'Analista de Prueba', 'analista-1', escala, PlazosDeRemediacion.RECOMENDADOS);
 }
 
 // Todo lo que pdfkit escribe pasa por doc.text(): se junta para leer el PDF
@@ -74,25 +76,40 @@ function textoDeBloques(bloques: BloqueDeInforme[]): string {
     .join('\n');
 }
 
+const PLAZOS_PROPIOS = PlazosDeRemediacion.personalizados({ Crítico: 1, Alto: 15, Moderado: 60, Bajo: 120 });
+
 describe('EscalaEnInforme — textos', () => {
-  test('la tabla de rangos sale de los cortes de la escala', () => {
-    expect(tablaDeRangosDeEscala(CRITICO_85).filas).toEqual([
-      ['Bajo', '0.0', 'menos de 4.0'],
-      ['Moderado', '4.0', 'menos de 7.0'],
-      ['Alto', '7.0', 'menos de 8.5'],
-      ['Crítico', '8.5', '10.0 (incluido)']
+  test('la tabla de rangos sale de los cortes de la escala, con el plazo de cada nivel (RF-71)', () => {
+    const tablaCon = tablaDeRangosDeEscala(CRITICO_85, PLAZOS_PROPIOS);
+    expect(tablaCon.encabezados).toEqual(['Nivel de riesgo', 'CVSS Score desde (incluido)', 'Hasta', 'Plazo de remediación']);
+    expect(tablaCon.filas).toEqual([
+      ['Bajo', '0.0', 'menos de 4.0', '120 días'],
+      ['Moderado', '4.0', 'menos de 7.0', '60 días'],
+      ['Alto', '7.0', 'menos de 8.5', '15 días'],
+      ['Crítico', '8.5', '10.0 (incluido)', '1 día']
     ]);
   });
 
+  test('RF-71: la metodología dice qué plazos se usaron, y si son los por defecto o propios', () => {
+    const recomendados = parrafosDeEscala(CVSS, PlazosDeRemediacion.RECOMENDADOS).join(' ');
+    expect(recomendados).toContain('Crítico 7 días, Alto 30 días, Moderado 90 días, Bajo 180 días. Son los plazos por defecto de SIADE.');
+
+    const propios = parrafosDeEscala(CVSS, PLAZOS_PROPIOS).join(' ');
+    expect(propios).toContain('Crítico 1 día, Alto 15 días, Moderado 60 días, Bajo 120 días. Son plazos propios: los fijó el analista');
+    expect(leyendaDeRanking(CRITICO_85, PLAZOS_PROPIOS)).toBe(
+      `Niveles de riesgo según: ${DESCRIPCION_CRITICO_85}. Plazos propios: Crítico 1 día, Alto 15 días, Moderado 60 días, Bajo 120 días.`
+    );
+  });
+
   test('con CVSS, la metodología atribuye los cortes a la especificación CVSS v3.1', () => {
-    const texto = parrafosDeEscala(CVSS).join(' ');
+    const texto = parrafosDeEscala(CVSS, PlazosDeRemediacion.RECOMENDADOS).join(' ');
     expect(texto).toContain('Escala usada: Escala CVSS (por defecto).');
     expect(texto).toContain('sus cortes son los rangos cualitativos de la especificación CVSS v3.1');
     expect(notaDeReferenciaCvss(CVSS, 'la sección 3')).toContain('Fuente del CVSS Score y de los cortes');
   });
 
   test('con escala personalizada, la metodología y la referencia NO le atribuyen los cortes a la especificación', () => {
-    const texto = parrafosDeEscala(CRITICO_85).join(' ');
+    const texto = parrafosDeEscala(CRITICO_85, PlazosDeRemediacion.RECOMENDADOS).join(' ');
     expect(texto).toContain(`Escala usada: ${DESCRIPCION_CRITICO_85}.`);
     expect(texto).toContain('sus cortes los fijó el analista y no son los de la especificación CVSS v3.1');
     expect(texto).not.toContain('sus cortes son los rangos cualitativos');
@@ -173,7 +190,10 @@ describe.each([
     // pastel, ranking y Anexo A.
     expect(hojasConNiveles).toHaveLength(7);
     hojasConNiveles.forEach((hoja) => {
-      expect(hoja.getCell('A1').value).toBe(`Niveles de riesgo según: ${descripcion}`);
+      // Las hojas de la escala y del ranking agregan los plazos (RF-71).
+      const nota = String(hoja.getCell('A1').value);
+      const leyenda = `Niveles de riesgo según: ${descripcion}`;
+      expect([leyenda, `${leyenda}. ${PlazosDeRemediacion.RECOMENDADOS.describir()}.`]).toContain(nota);
     });
     // Una hoja sin niveles no lleva nota: el encabezado sigue en la fila 1.
     const sinNota = libro.worksheets.filter((hoja) => hoja.name !== 'Índice' && !hojasConNiveles.includes(hoja));

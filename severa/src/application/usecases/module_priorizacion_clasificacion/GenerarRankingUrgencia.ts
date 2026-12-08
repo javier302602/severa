@@ -11,6 +11,14 @@ import { VariableDeConsultaInvalidaError } from '../../../domain/errors/Variable
 import { VulnerabilidadRepository } from '../../ports/out/persistencia/repositorios/VulnerabilidadRepository';
 import { EmisorDeAlertasDePlazo } from '../module_notificaciones_alertas/EmisorDeAlertasDePlazo';
 import { generarRanking, estaPlazoExcedido } from '../../../domain/services/classification/MotorDePriorizacion';
+import { criterioDeAlertas } from '../module_notificaciones_alertas/EmisorDeAlertasDePlazo';
+import { DiasPorNivel, PlazosDeRemediacion } from '../../../domain/shared/value-objects/PlazosDeRemediacion';
+
+// Los plazos de consulta que vinieron, completados con los guardados y
+// validados con las mismas reglas.
+function plazosDeConsulta(guardados: PlazosDeRemediacion, pedidos: Partial<DiasPorNivel>): PlazosDeRemediacion {
+  return PlazosDeRemediacion.personalizados({ ...guardados.dias, ...pedidos });
+}
 
 export class GenerarRankingUrgencia implements GenerarRankingUrgenciaUseCase {
   constructor(
@@ -35,6 +43,9 @@ export class GenerarRankingUrgencia implements GenerarRankingUrgenciaUseCase {
     // ("carga por etapas") es un rango de cvss_score en SQL, como el filtro del
     // catálogo: ya no se lee la columna severidad.
     const escala = await escalaVigente(this.escalaRepository, analistaId);
+    // Se validan antes de todo lo demás: un pedido con plazos de consulta
+    // inválidos no genera nada (ni ranking ni alertas).
+    const plazosMostrados = opciones.plazosDeConsulta ? plazosDeConsulta(escala.plazos, opciones.plazosDeConsulta) : escala.plazos;
     let lista: Vulnerabilidad[];
     if (vulnerabilidades) {
       lista = vulnerabilidades;
@@ -49,14 +60,17 @@ export class GenerarRankingUrgencia implements GenerarRankingUrgenciaUseCase {
     }
     const entradas = generarRanking(lista, escala.escala, { pesoCriterio: opciones.pesoCriterio, pesoUrgencia: opciones.pesoUrgencia });
 
-    // RF-76. LIMITACIÓN CONOCIDA (pendiente de la tanda f del Paso 2): los
-    // plazos que llegan por parámetro también deciden qué se avisa como
-    // vencido, y esas alertas quedan registradas. Esta tanda no lo cambia.
+    // RF-76: qué está vencido lo deciden SOLO los plazos guardados del
+    // analista. Los plazos de consulta (opciones.plazosDeConsulta) no entran
+    // acá: una consulta con plazos de prueba cortos no puede marcar como
+    // avisadas vulnerabilidades que con los plazos reales todavía no
+    // vencieron (y que entonces ya no se avisarían cuando venzan).
+    const ahora = new Date();
     const vencidas = entradas
-      .filter((entrada) => estaPlazoExcedido(entrada.vulnerabilidad, escala.escala, new Date(), opciones.plazosPersonalizados))
+      .filter((entrada) => estaPlazoExcedido(entrada.vulnerabilidad, escala.escala, escala.plazos, ahora))
       .map((entrada) => entrada.vulnerabilidad);
-    await this.emisorDeAlertasDePlazo.emitir(analistaId, 'PlazoVencido', vencidas);
+    await this.emisorDeAlertasDePlazo.emitir(analistaId, 'PlazoVencido', vencidas, criterioDeAlertas(escala));
 
-    return { escala, entradas };
+    return { escala, entradas, plazos: plazosMostrados, plazosDeConsulta: opciones.plazosDeConsulta !== undefined };
   }
 }

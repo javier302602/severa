@@ -1,22 +1,32 @@
 import { Vulnerabilidad } from '../../../../domain/entities/Vulnerabilidad';
-import { EntradaRanking, PlazosPersonalizados } from '../../../../domain/services/classification/MotorDePriorizacion';
+import { EntradaRanking } from '../../../../domain/services/classification/MotorDePriorizacion';
+import { DiasPorNivel, PlazosDeRemediacion } from '../../../../domain/shared/value-objects/PlazosDeRemediacion';
 import { EscalaVigente } from './EscalaDeClasificacionUseCases';
 
-// RF-71/RF-73 (auditoría M-09, frente B): configuración opcional por
-// llamada, sin persistencia — mismo criterio de "menor fricción" que `nivel`
-// en este mismo puerto. Si no vienen, el comportamiento es el default
-// (PLAZOS_RECOMENDADOS_EN_DIAS, pesos 0.7/0.3).
+// RF-73: pesos opcionales por llamada (default 0.7/0.3).
+//
+// RF-71: `plazosDeConsulta` son plazos de prueba que llegan en la petición
+// ("¿cómo se vería con estos plazos?"). Son SOLO de consulta: cambian el
+// plazo que se muestra de cada entrada, pero nunca deciden qué se avisa
+// como vencido ni se registran en alertas_emitidas. Eso lo deciden solo los
+// plazos guardados del analista (EscalaVigente.plazos). Pueden venir solo
+// algunos niveles: los demás se completan con los guardados, y el conjunto
+// se valida con las mismas reglas (PlazosDeRemediacionInvalidosError).
 export interface OpcionesGenerarRankingUrgencia {
-  plazosPersonalizados?: PlazosPersonalizados;
+  plazosDeConsulta?: Partial<DiasPorNivel>;
   pesoCriterio?: number;
   pesoUrgencia?: number;
 }
 
 // RF-70 + RF-28/RF-69: el ranking viene con la escala con la que se armaron
-// sus niveles (y sus plazos), para que la pantalla la diga.
+// sus niveles, y RF-71 con los plazos con los que se calculó el plazo de
+// cada entrada, para que la pantalla diga cuáles fueron.
 export interface RankingDeUrgencia {
   escala: EscalaVigente;
   entradas: EntradaRanking[];
+  // Los plazos de consulta si vinieron; si no, los guardados.
+  plazos: PlazosDeRemediacion;
+  plazosDeConsulta: boolean;
 }
 
 export interface GenerarRankingUrgenciaUseCase {

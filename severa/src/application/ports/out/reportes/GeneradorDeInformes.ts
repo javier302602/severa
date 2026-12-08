@@ -4,6 +4,7 @@ import { EntradaRanking } from '../../../../domain/services/classification/Motor
 import { ResumenCincoNumeros } from '../../../../domain/services/descriptive-statistics/EstadisticaDescriptiva';
 import { DatosHistogramaCvss, DatoConteo } from '../../../../domain/services/graphs/GraficosEstadisticos';
 import { EscalaDeClasificacion } from '../../../../domain/shared/value-objects/EscalaDeClasificacion';
+import { PlazosDeRemediacion } from '../../../../domain/shared/value-objects/PlazosDeRemediacion';
 import type { NivelDeRiesgo } from '../../../../domain/shared/value-objects/NivelDeRiesgo';
 import { DiagnosticoColumna } from '../../../../domain/services/data-cleaning/CalidadDeDatosGenerico';
 import { ResumenColumna } from '../../../../domain/services/descriptive-statistics/EstadisticasDescriptivasGenerico';
@@ -110,6 +111,10 @@ export interface DatosInforme {
   // Los renderers la nombran donde aparecen niveles y no atribuyen a la
   // especificación CVSS unos cortes que puso el analista.
   escalaDeClasificacion: EscalaDeClasificacion;
+  // RF-71: los plazos de remediación del analista, con los que se calcula el
+  // plazo de cada nivel. Los renderers los nombran junto a la escala y al
+  // ranking.
+  plazosDeRemediacion: PlazosDeRemediacion;
   totalVulnerabilidades: number;
   resumenEstadistico: ResumenEstadisticoInforme;
   distribucionFrecuencias: TablaFrecuencia[];

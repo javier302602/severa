@@ -1,7 +1,4 @@
 import { Vulnerabilidad } from '../../entities/Vulnerabilidad';
-import { CvssScore } from '../../shared/value-objects/CvssScore';
-import { NivelDeRiesgo } from '../../shared/value-objects/NivelDeRiesgo';
-import { clasificar } from './ClasificadorDeRiesgo';
 import { EscalaDeClasificacion } from '../../shared/value-objects/EscalaDeClasificacion';
 
 // RF-27/RF-28 (M-04, retoma): a diferencia de CriterioDeClasificacionValue
@@ -68,30 +65,6 @@ export function esVariableCategoricaValida(valor: string): valor is VariableCate
 // afectar a los ~16 consumidores existentes de esa columna).
 export function obtenerValorNumerico(vulnerabilidad: Vulnerabilidad, variable: VariableNumericaVulnerabilidad): number | undefined {
   return variable === 'cvssScore' ? vulnerabilidad.cvssScore.valor : vulnerabilidad.diasParaParche;
-}
-
-// RF-69: mismas etiquetas (en femenino) que ya usaba
-// PostgresVulnerabilidadRepository.calcularSeveridad() al insertar — se
-// centraliza acá para que el envelope en memoria de RF-25/RF-30 (una
-// Vulnerabilidad ya traída, sin volver a golpear la base) y el cálculo al
-// escribir la columna `severidad` (Modo A, caso default) usen la MISMA
-// función en vez de mantener el mapa de etiquetas duplicado en dos lugares.
-// Es el default fijo de siempre (CVSS, RF-69) — el Modo B (criterio de
-// clasificación configurable) es lo único que en el futuro podría devolver
-// una etiqueta distinta para el mismo cvssScore, y ese modo queda diferido.
-const ETIQUETAS_SEVERIDAD_POR_DEFECTO: Record<NivelDeRiesgo, string> = {
-  Bajo: 'Baja',
-  Moderado: 'Media',
-  Alto: 'Alta',
-  Crítico: 'Crítica'
-};
-
-// RF-28 / RF-69: esto es SOLO el valor que se escribe en la columna
-// `severidad` al importar (CVSS, con el vocabulario viejo). Lo que se muestra o
-// se filtra usa el nivel de riesgo con la escala del analista
-// (obtenerValorCategorico con 'severidad', EscalaDeClasificacion.clasificar).
-export function obtenerSeveridadPorDefecto(cvssScore: CvssScore): string {
-  return ETIQUETAS_SEVERIDAD_POR_DEFECTO[clasificar(cvssScore, EscalaDeClasificacion.CVSS).valor];
 }
 
 // tipoAcceso/estadoRemediacion son campos directos de la entidad. 'severidad'

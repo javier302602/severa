@@ -13,10 +13,10 @@ import { TipoDeAlertaDePlazo, redactarResumenDeAlertasDePlazo } from '../../../.
 export class ConsolaServicioDeNotificaciones implements ServicioDeNotificaciones {
   constructor(private readonly notificacionRepository: NotificacionRepository) {}
 
-  async notificarPlazoExcedido(vulnerabilidad: Vulnerabilidad, analistaId?: string): Promise<void> {
+  async notificarPlazoExcedido(vulnerabilidad: Vulnerabilidad, analistaId: string | undefined, criterio: string): Promise<void> {
     const mensaje =
       `Plazo de remediación excedido: ${vulnerabilidad.cve.valor} ` +
-      `(CVSS ${vulnerabilidad.cvssScore.valor}, estado ${vulnerabilidad.estadoRemediacion.valor})`;
+      `(CVSS ${vulnerabilidad.cvssScore.valor}, estado ${vulnerabilidad.estadoRemediacion.valor}). ${criterio}`;
     console.log(`[ALERTA RF-76] ${mensaje}`);
 
     // RF-76 (Sprint 14): antes esta alerta era solo consola porque
@@ -31,19 +31,24 @@ export class ConsolaServicioDeNotificaciones implements ServicioDeNotificaciones
     }
   }
 
-  async notificarPlazoProximoAVencer(vulnerabilidad: Vulnerabilidad, analistaId: string): Promise<void> {
+  async notificarPlazoProximoAVencer(vulnerabilidad: Vulnerabilidad, analistaId: string, criterio: string): Promise<void> {
     const mensaje =
       `Plazo de remediación próximo a vencer (dentro de 48hs): ${vulnerabilidad.cve.valor} ` +
-      `(CVSS ${vulnerabilidad.cvssScore.valor}, estado ${vulnerabilidad.estadoRemediacion.valor})`;
+      `(CVSS ${vulnerabilidad.cvssScore.valor}, estado ${vulnerabilidad.estadoRemediacion.valor}). ${criterio}`;
     console.log(`[ALERTA RF-100] ${mensaje}`);
     await this.notificacionRepository.guardar(
       new Notificacion(randomUUID(), 'PlazoProximoAVencer', analistaId, false, new Date(), mensaje)
     );
   }
 
-  async notificarResumenDeAlertasDePlazo(analistaId: string, tipo: TipoDeAlertaDePlazo, vulnerabilidades: Vulnerabilidad[]): Promise<void> {
+  async notificarResumenDeAlertasDePlazo(
+    analistaId: string,
+    tipo: TipoDeAlertaDePlazo,
+    vulnerabilidades: Vulnerabilidad[],
+    criterio: string
+  ): Promise<void> {
     if (vulnerabilidades.length === 0) return;
-    const mensaje = redactarResumenDeAlertasDePlazo(tipo, vulnerabilidades);
+    const mensaje = redactarResumenDeAlertasDePlazo(tipo, vulnerabilidades, criterio);
     console.log(`[ALERTA ${tipo === 'PlazoVencido' ? 'RF-76' : 'RF-100'}] ${mensaje}`);
     await this.notificacionRepository.guardar(new Notificacion(randomUUID(), tipo, analistaId, false, new Date(), mensaje));
   }

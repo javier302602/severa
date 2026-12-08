@@ -49,6 +49,7 @@ import {
   nivelSegunEscala,
   notaDeReferenciaCvss,
   parrafosDeEscala,
+  leyendaDeRanking,
   tablaDeRangosDeEscala,
   textoProporcionUrgente
 } from './EscalaEnInforme';
@@ -144,11 +145,11 @@ function seccionResumenEjecutivoCvss(datos: DatosInforme): BloqueDeInforme[] {
 // RF-28 / RF-69: la escala de clasificación se describe acá, junto a la
 // primera tabla con niveles de riesgo; el resto del documento la cita.
 function bloquesDeEscala(datos: DatosInforme): BloqueDeInforme[] {
-  const rangos = tablaDeRangosDeEscala(datos.escalaDeClasificacion);
+  const rangos = tablaDeRangosDeEscala(datos.escalaDeClasificacion, datos.plazosDeRemediacion);
   return [
     subtitulo(TITULO_SUBSECCION_ESCALA),
-    ...parrafosDeEscala(datos.escalaDeClasificacion).map((parrafo) => texto(parrafo)),
-    tabla(rangos.encabezados, rangos.filas, datos.escalaDeClasificacion.leyenda())
+    ...parrafosDeEscala(datos.escalaDeClasificacion, datos.plazosDeRemediacion).map((parrafo) => texto(parrafo)),
+    tabla(rangos.encabezados, rangos.filas, leyendaDeRanking(datos.escalaDeClasificacion, datos.plazosDeRemediacion))
   ];
 }
 
@@ -609,7 +610,7 @@ function seccionConclusionesCvss(datos: DatosInforme): BloqueDeInforme[] {
         : `${datos.graficos.histogramaDiasParche.media.toFixed(1)} días en promedio.`
     ),
     subtitulo('Ranking de urgencia de remediación (top 10)'),
-    texto(`${escala.leyenda()}.`),
+    texto(leyendaDeRanking(escala, datos.plazosDeRemediacion)),
     tabla(
       ['#', 'CVE', 'CVSS', ENCABEZADO_NIVEL_DE_RIESGO, 'Estado'],
       datos.rankingUrgencia
@@ -621,7 +622,7 @@ function seccionConclusionesCvss(datos: DatosInforme): BloqueDeInforme[] {
           entrada.nivelDeRiesgo,
           entrada.vulnerabilidad.estadoRemediacion.valor
         ]),
-      escala.leyenda()
+      leyendaDeRanking(escala, datos.plazosDeRemediacion)
     ),
     subtitulo('Limitaciones conocidas'),
     ...datos.limitacionesConocidas.map((limitacion) => vineta(limitacion))

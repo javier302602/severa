@@ -93,7 +93,7 @@ describe('BuscarConFiltros', () => {
     expect(cves(conCvss)).toEqual(['CVE-2021-44228', 'CVE-2021-35587']);
     expect(cves(conPropia)).toEqual(['CVE-2021-44228', 'CVE-2021-35587', 'CVE-2021-08700']);
     expect(conPropia.vulnerabilidades[2].nivelDeRiesgo).toBe('Crítico');
-    expect(conPropia.escala).toEqual({ escala: propia, personalizada: true });
+    expect(conPropia.escala).toMatchObject({ escala: propia, personalizada: true, plazosPropios: false });
     expect(repository.buscarConFiltros).toHaveBeenLastCalledWith(expect.anything(), 'analista-1', propia, undefined);
   });
 

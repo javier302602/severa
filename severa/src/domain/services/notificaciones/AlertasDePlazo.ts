@@ -26,7 +26,8 @@ export function convieneResumirAlertas(cantidad: number): boolean {
 
 // El texto de la notificación de resumen. Nombra primero las de mayor CVSS
 // (a igual CVSS, por CVE, para que el texto no dependa del orden de llegada).
-export function redactarResumenDeAlertasDePlazo(tipo: TipoDeAlertaDePlazo, vulnerabilidades: Vulnerabilidad[]): string {
+// `criterio`: con qué plazos y escala se decidió (RF-71).
+export function redactarResumenDeAlertasDePlazo(tipo: TipoDeAlertaDePlazo, vulnerabilidades: Vulnerabilidad[], criterio: string): string {
   const ordenadas = [...vulnerabilidades].sort(
     (a, b) => b.cvssScore.valor - a.cvssScore.valor || a.cve.valor.localeCompare(b.cve.valor)
   );
@@ -36,6 +37,6 @@ export function redactarResumenDeAlertasDePlazo(tipo: TipoDeAlertaDePlazo, vulne
   return (
     `${ENCABEZADO_DEL_RESUMEN[tipo]} en ${ordenadas.length} vulnerabilidades: ${nombradas.join(', ')}` +
     (restantes > 0 ? ` y ${restantes} más` : '') +
-    '. El detalle está en Priorización.'
+    `. ${criterio} El detalle está en Priorización.`
   );
 }

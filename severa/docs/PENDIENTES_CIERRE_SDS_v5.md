@@ -5,40 +5,13 @@ detectó y todavía no se resolvió; cada entrada dice en qué paso del plan se
 atiende. Al cerrar una, se borra de este archivo y el commit que la resuelve
 lo dice.
 
-## Paso 2 — Escala de clasificación (tanda f)
+## Paso 2 — Escala de clasificación (cerrado; queda una confirmación)
 
-- **Una consulta del ranking con plazos de prueba gasta para siempre la alerta
-  de plazo vencido.** Encontrado por Angel el 2026-10-10. `GenerarRankingUrgencia`
-  emite alertas de plazo vencido (RF-76) con los plazos que llegan por
-  parámetro en la petición, y esas alertas quedan en `alertas_emitidas`: una
-  consulta con plazos cortos marca como avisadas vulnerabilidades que todavía
-  no vencieron, y cuando vence el plazo real ya no se avisa. Cuando los plazos
-  queden guardados (tanda f), solo la configuración guardada emite alertas; un
-  plazo pasado por parámetro, si se conserva, es solo de consulta y no emite ni
-  registra nada.
-
-- **La columna `severidad` de `vulnerabilidades` ya no la lee nadie (decisión
-  de Angel: conservarla, reescribirla o quitarla).** Relevado al cerrar la
-  tanda (e), 2026-12-07. Desde las tandas (a)-(e) todo lo que muestra, filtra,
-  ordena o exporta por nivel de riesgo calcula el nivel con la escala del
-  analista a partir de `cvss_score`. Lo que todavía toca la columna:
-  - **Escritura:** `PostgresVulnerabilidadRepository.guardar` y `guardarLote`
-    (INSERT y `ON CONFLICT ... SET severidad = EXCLUDED.severidad`) con
-    `obtenerSeveridadPorDefecto` (`VariablesVulnerabilidad.ts`): siempre CVSS
-    y con el vocabulario viejo (Baja, Media, Alta, Crítica). La migración 002
-    la declara `NOT NULL`, así que no se puede dejar de escribir sin migración.
-  - **Lectura en SQL:** ninguna en `src/`. Los `SELECT *` del repositorio la
-    traen y `aDominio` la descarta (la entidad no tiene ese campo).
-  - **Lectura en tests:** `tests/integration/PostgresVulnerabilidadRepository.integration.test.ts`
-    (`SELECT severidad ...`, espera `'Alta'`): verifica el valor que se escribe.
-  - **Solo el nombre, no la columna** (resuelven el nivel con la escala):
-    el parámetro `?severidad=` (`VulnerabilidadController`, alias de `nivel`
-    en `PriorizacionController`), `criterios.severidad` de la búsqueda y de
-    los filtros favoritos guardados (`BusquedaController`,
-    `FiltroVulnerabilidad`, `filtros_favoritos`), la variable categórica
-    `'severidad'` (gráficos y comparación), los campos `barrasSeveridad` /
-    `pastelSeveridad` de los datos del informe y los formularios del frontend
-    (`CatalogoPage`, `BusquedaAvanzadaPage`, `ComparacionPage`).
+- **Tope de los plazos: 3650 días (diez años).** El pedido era "enteros
+  positivos"; se agregó un tope para que un error de tipeo no quede guardado
+  y para que el valor entre siempre en el INTEGER de la base. Está en
+  `PlazosDeRemediacion` (dominio), en el CHECK de la migración 020 y en la
+  validación de Perfil.
 
 ## Paso 4 — Trazabilidad (RF que existen en el backend pero no en la interfaz)
 

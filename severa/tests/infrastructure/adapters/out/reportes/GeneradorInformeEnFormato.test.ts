@@ -1,3 +1,4 @@
+import { PlazosDeRemediacion } from '../../../../../src/domain/shared/value-objects/PlazosDeRemediacion';
 import ExcelJS from 'exceljs';
 import { EscalaDeClasificacion } from '../../../../../src/domain/shared/value-objects/EscalaDeClasificacion';
 import JSZip from 'jszip';
@@ -48,7 +49,7 @@ const FILAS = [
 async function informeCvss(): Promise<InformeSolicitado> {
   const repositorio = { listar: jest.fn().mockResolvedValue(VULNERABILIDADES), listarSoftwareDisponible: jest.fn().mockResolvedValue([]) } as unknown as VulnerabilidadRepository;
   const auditoria: AuditoriaRepository = { registrar: jest.fn(), listar: jest.fn().mockResolvedValue([]) };
-  return { pipeline: 'cvss', datos: await recopilarDatosDeInforme(repositorio, auditoria, 'Analista de Prueba', 'analista-1', EscalaDeClasificacion.CVSS) };
+  return { pipeline: 'cvss', datos: await recopilarDatosDeInforme(repositorio, auditoria, 'Analista de Prueba', 'analista-1', EscalaDeClasificacion.CVSS, PlazosDeRemediacion.RECOMENDADOS) };
 }
 
 function informeGenerico(): InformeSolicitado {

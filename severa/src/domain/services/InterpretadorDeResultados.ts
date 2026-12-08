@@ -1,6 +1,7 @@
 import { EscalaDeClasificacion } from '../shared/value-objects/EscalaDeClasificacion';
 import { ComparacionGrupos, formatearEstadistico } from './inferential-statistics/ComparadorDeCategorias';
-import { EntradaRanking, estimarPlazoRecomendado } from './classification/MotorDePriorizacion';
+import { EntradaRanking } from './classification/MotorDePriorizacion';
+import { PlazosDeRemediacion } from '../shared/value-objects/PlazosDeRemediacion';
 
 // RF-81: genera texto, no un cálculo numérico puro, pero se deja en el
 // dominio (no en application/) porque es una función pura sin dependencias
@@ -20,13 +21,14 @@ export function generarInterpretacion(
   resumen: ResumenEstadisticoCvss,
   comparacionAccesoRemotoLocal: ComparacionGrupos,
   rankingUrgencia: EntradaRanking[],
-  escala: EscalaDeClasificacion
+  escala: EscalaDeClasificacion,
+  plazos: PlazosDeRemediacion
 ): string[] {
   return [
     interpretarSeveridadPromedio(totalVulnerabilidades, resumen, escala),
     interpretarDispersion(resumen.coeficienteVariacion),
     interpretarComparacionAcceso(comparacionAccesoRemotoLocal),
-    interpretarRanking(rankingUrgencia)
+    interpretarRanking(rankingUrgencia, plazos)
   ];
 }
 
@@ -78,13 +80,16 @@ export function interpretarComparacionAcceso(comparacion: ComparacionGrupos): st
     `(remoto: ${comparacion.mediaA.toFixed(2)}, local: ${comparacion.mediaB.toFixed(2)}), lo que sugiere priorizar la remediación de accesos ${masGravePlural}.`;
 }
 
-export function interpretarRanking(ranking: EntradaRanking[]): string {
+// RF-71: el plazo de Crítico sale de los plazos del analista, y la frase dice
+// de cuáles (los recomendados o los propios).
+export function interpretarRanking(ranking: EntradaRanking[], plazos: PlazosDeRemediacion): string {
   const criticas = ranking.filter((entrada) => entrada.nivelDeRiesgo === 'Crítico').length;
-  const plazoCritico = estimarPlazoRecomendado('Crítico');
+  const plazoCritico = plazos.diasPara('Crítico');
 
   if (criticas === 0) {
     return 'No se identificaron vulnerabilidades de riesgo Crítico en el conjunto analizado.';
   }
 
-  return `Se identificaron ${criticas} vulnerabilidad(es) de riesgo Crítico, que según el plazo recomendado deben remediarse en un máximo de ${plazoCritico} días.`;
+  const segun = plazos.sonLosRecomendados ? 'según el plazo recomendado' : 'según el plazo propio del analista';
+  return `Se identificaron ${criticas} vulnerabilidad(es) de riesgo Crítico, que ${segun} deben remediarse en un máximo de ${plazoCritico} ${plazoCritico === 1 ? 'día' : 'días'} (${plazos.describir()}).`;
 }

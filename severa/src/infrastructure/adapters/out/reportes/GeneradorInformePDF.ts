@@ -10,12 +10,14 @@ import {
   FilaMuestraInforme
 } from '../../../../application/ports/out/reportes/GeneradorDeInformes';
 import { EscalaDeClasificacion } from '../../../../domain/shared/value-objects/EscalaDeClasificacion';
+import { PlazosDeRemediacion } from '../../../../domain/shared/value-objects/PlazosDeRemediacion';
 import {
   ENCABEZADO_NIVEL_DE_RIESGO,
   TITULO_SUBSECCION_ESCALA,
   nivelSegunEscala,
   notaDeReferenciaCvss,
   parrafosDeEscala,
+  leyendaDeRanking,
   tablaDeRangosDeEscala,
   textoProporcionUrgente
 } from './EscalaEnInforme';
@@ -337,11 +339,11 @@ export function celdasDeRegistroPdf(fila: FilaMuestraInforme): string[] {
 // La escala de clasificación: qué es un nivel de riesgo en este informe, de
 // dónde salen los cortes y la tabla de rangos. Exportada para
 // InformeUniversalRF130.ts (§3).
-export function dibujarEscalaDeClasificacion(doc: PDFKit.PDFDocument, escala: EscalaDeClasificacion): void {
+export function dibujarEscalaDeClasificacion(doc: PDFKit.PDFDocument, escala: EscalaDeClasificacion, plazos: PlazosDeRemediacion): void {
   subseccion(doc, TITULO_SUBSECCION_ESCALA);
-  parrafosDeEscala(escala).forEach((texto) => parrafo(doc, texto));
-  const rangos = tablaDeRangosDeEscala(escala);
-  dibujarTabla(doc, rangos.encabezados, rangos.filas, [120, 150, 150]);
+  parrafosDeEscala(escala, plazos).forEach((texto) => parrafo(doc, texto));
+  const rangos = tablaDeRangosDeEscala(escala, plazos);
+  dibujarTabla(doc, rangos.encabezados, rangos.filas, [100, 130, 100, 110]);
 }
 
 function dibujarOrganizacionDeDatos(doc: PDFKit.PDFDocument, datos: DatosInforme, resumido: boolean): void {
@@ -352,7 +354,7 @@ function dibujarOrganizacionDeDatos(doc: PDFKit.PDFDocument, datos: DatosInforme
       'Score, Nivel de riesgo (calculado del CVSS Score con la escala de clasificación descrita abajo), Tipo de ' +
       'Vulnerabilidad, Acceso Remoto, Estado de Remediación y Fecha de carga.'
   );
-  dibujarEscalaDeClasificacion(doc, datos.escalaDeClasificacion);
+  dibujarEscalaDeClasificacion(doc, datos.escalaDeClasificacion, datos.plazosDeRemediacion);
 
   subseccion(doc, 'Primeros registros cargados');
   dibujarTabla(
@@ -768,7 +770,7 @@ function dibujarAplicacionPractica(doc: PDFKit.PDFDocument, datos: DatosInforme,
   );
 
   subseccion(doc, `Ranking de urgencia de remediación (top ${resumido ? 5 : 10})`);
-  parrafo(doc, `${escala.leyenda()}.`);
+  parrafo(doc, leyendaDeRanking(escala, datos.plazosDeRemediacion));
   dibujarTabla(
     doc,
     ['#', 'CVE', 'CVSS', ENCABEZADO_NIVEL_DE_RIESGO, 'Estado'],

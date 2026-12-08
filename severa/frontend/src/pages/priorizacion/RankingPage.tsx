@@ -41,7 +41,8 @@ export function RankingPage() {
   const [cantidadVisible, setCantidadVisible] = useState(TAMANO_TANDA);
   const { data, isLoading, isError, error } = useRanking(nivel);
   const mutacion = useMarcarEstado();
-  const visibles = data?.slice(0, cantidadVisible) ?? [];
+  const entradas = data?.entradas;
+  const visibles = entradas?.slice(0, cantidadVisible) ?? [];
 
   const onCambiarNivel = (valor: NivelDeRiesgo) => {
     setNivel(valor);
@@ -52,8 +53,14 @@ export function RankingPage() {
     <div className="space-y-6">
       <div className="space-y-1">
         <h1 className="text-xl font-semibold text-slate-900 dark:text-slate-100">Priorización</h1>
-        {/* RF-28 / RF-69: con qué escala se arman los niveles y sus plazos. */}
-        <RotuloEscala />
+        {/* RF-28 / RF-69: con qué escala se arman los niveles. RF-71: con qué
+            plazos se calculó el plazo de cada fila (los de la respuesta). */}
+        <RotuloEscala descripcion={data?.escala} />
+        {data && (
+          <p className="text-xs text-slate-600 dark:text-slate-400" data-testid="plazos-del-ranking">
+            {data.plazos.descripcion}
+          </p>
+        )}
       </div>
 
       <div className="flex gap-2" role="tablist" aria-label="Nivel de riesgo">
@@ -73,7 +80,7 @@ export function RankingPage() {
 
       {isLoading && <Spinner etiqueta={`Generando ranking (${nivel})…`} />}
       {isError && <MensajeError mensaje={mensajeDeError(error)} />}
-      {data && data.length === 0 && (
+      {entradas && entradas.length === 0 && (
         <EstadoVacio
           mensaje={
             <>
@@ -89,7 +96,7 @@ export function RankingPage() {
 
       {mutacion.isError && <MensajeError mensaje={mensajeDeError(mutacion.error)} />}
 
-      {data && data.length > 0 && (
+      {entradas && entradas.length > 0 && (
         <>
         <table className="w-full overflow-hidden rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 shadow-sm text-sm">
           <thead className="bg-slate-50 dark:bg-slate-800/60 text-left text-slate-600 dark:text-slate-400">
@@ -98,7 +105,7 @@ export function RankingPage() {
               <th className="px-4 py-2">CVE</th>
               <th className="px-4 py-2">CVSS</th>
               <th className="px-4 py-2">Nivel de riesgo</th>
-              <th className="px-4 py-2">Plazo recomendado</th>
+              <th className="px-4 py-2">Plazo de remediación</th>
               <th className="px-4 py-2">Días para parche</th>
               <th className="px-4 py-2">Estado</th>
               <th className="px-4 py-2">Acción</th>
@@ -154,14 +161,14 @@ export function RankingPage() {
           </tbody>
         </table>
 
-        {cantidadVisible < data.length && (
+        {cantidadVisible < entradas.length && (
           <div className="flex justify-center">
             <button
               type="button"
               onClick={() => setCantidadVisible((actual) => actual + TAMANO_TANDA)}
               className="rounded-md border border-slate-300 dark:border-slate-600 px-4 py-2 text-sm text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-700"
             >
-              {`Mostrar más (${visibles.length} de ${data.length})`}
+              {`Mostrar más (${visibles.length} de ${entradas.length})`}
             </button>
           </div>
         )}

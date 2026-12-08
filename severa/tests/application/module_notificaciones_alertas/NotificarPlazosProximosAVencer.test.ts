@@ -12,6 +12,12 @@ import { EmisorDeAlertasDePlazo } from '../../../src/application/usecases/module
 import { RegistroDeAlertasEmitidasEnMemoria, emisorDeAlertasDePrueba } from '../../dobles/RegistroDeAlertasEmitidasEnMemoria';
 import { EscalaDeClasificacionRepositoryEnMemoria } from '../../dobles/EscalaDeClasificacionRepositoryEnMemoria';
 import { EscalaDeClasificacion } from '../../../src/domain/shared/value-objects/EscalaDeClasificacion';
+import { PlazosDeRemediacion } from '../../../src/domain/shared/value-objects/PlazosDeRemediacion';
+
+// RF-71: lo que dicen las notificaciones de un analista sin configuración
+// propia (plazos recomendados, escala CVSS).
+const CRITERIO_POR_DEFECTO =
+  'Plazos recomendados (por defecto): Crítico 7 días, Alto 30 días, Moderado 90 días, Bajo 180 días. Niveles de riesgo según: Escala CVSS (por defecto).';
 
 function analistaRepositoryFalso(analistas: Analista[]): AnalistaRepository {
   return {
@@ -111,7 +117,7 @@ describe('NotificarPlazosProximosAVencer', () => {
     await usecase.ejecutar();
 
     expect(servicioDeNotificaciones.notificarPlazoProximoAVencer).toHaveBeenCalledTimes(1);
-    expect(servicioDeNotificaciones.notificarPlazoProximoAVencer).toHaveBeenCalledWith(proxima, 'analista-A');
+    expect(servicioDeNotificaciones.notificarPlazoProximoAVencer).toHaveBeenCalledWith(proxima, 'analista-A', CRITERIO_POR_DEFECTO);
   });
 
   test('sin analistas, no consulta ninguna vulnerabilidad ni notifica nada', async () => {
@@ -164,7 +170,7 @@ describe('NotificarPlazosProximosAVencer', () => {
 
     expect(servicioDeNotificaciones.notificarPlazoProximoAVencer).not.toHaveBeenCalled();
     expect(servicioDeNotificaciones.notificarResumenDeAlertasDePlazo).toHaveBeenCalledTimes(1);
-    expect(servicioDeNotificaciones.notificarResumenDeAlertasDePlazo).toHaveBeenCalledWith('analista-A', 'PlazoProximoAVencer', muchas);
+    expect(servicioDeNotificaciones.notificarResumenDeAlertasDePlazo).toHaveBeenCalledWith('analista-A', 'PlazoProximoAVencer', muchas, CRITERIO_POR_DEFECTO);
   });
 
   test('la alerta de "por vencer" y la de "vencido" de una misma vulnerabilidad son independientes', async () => {
@@ -173,9 +179,9 @@ describe('NotificarPlazosProximosAVencer', () => {
     const emisor = new EmisorDeAlertasDePlazo(registro, servicioDeNotificaciones);
     const vulnerabilidad = vulnerabilidadProximaAVencer('1');
 
-    expect(await emisor.emitir('analista-A', 'PlazoProximoAVencer', [vulnerabilidad])).toBe(1);
-    expect(await emisor.emitir('analista-A', 'PlazoVencido', [vulnerabilidad])).toBe(1);
-    expect(await emisor.emitir('analista-A', 'PlazoVencido', [vulnerabilidad])).toBe(0);
+    expect(await emisor.emitir('analista-A', 'PlazoProximoAVencer', [vulnerabilidad], CRITERIO_POR_DEFECTO)).toBe(1);
+    expect(await emisor.emitir('analista-A', 'PlazoVencido', [vulnerabilidad], CRITERIO_POR_DEFECTO)).toBe(1);
+    expect(await emisor.emitir('analista-A', 'PlazoVencido', [vulnerabilidad], CRITERIO_POR_DEFECTO)).toBe(0);
 
     expect(servicioDeNotificaciones.notificarPlazoProximoAVencer).toHaveBeenCalledTimes(1);
     expect(servicioDeNotificaciones.notificarPlazoExcedido).toHaveBeenCalledTimes(1);
@@ -196,11 +202,11 @@ describe('NotificarPlazosProximosAVencer', () => {
     await expect(usecase.ejecutar()).rejects.toThrow('No se pudieron emitir las alertas de plazo de 1 analista(s): analista-A: base caída');
 
     // Al analista B sí le llegó la suya.
-    expect(servicioDeNotificaciones.notificarPlazoProximoAVencer).toHaveBeenLastCalledWith(expect.objectContaining({ id: '2' }), 'analista-B');
+    expect(servicioDeNotificaciones.notificarPlazoProximoAVencer).toHaveBeenLastCalledWith(expect.objectContaining({ id: '2' }), 'analista-B', CRITERIO_POR_DEFECTO);
 
     // Y la del analista A quedó pendiente: la próxima corrida la emite.
     await usecase.ejecutar();
-    expect(servicioDeNotificaciones.notificarPlazoProximoAVencer).toHaveBeenLastCalledWith(expect.objectContaining({ id: '1' }), 'analista-A');
+    expect(servicioDeNotificaciones.notificarPlazoProximoAVencer).toHaveBeenLastCalledWith(expect.objectContaining({ id: '1' }), 'analista-A', CRITERIO_POR_DEFECTO);
   });
 
   // RF-100 + RF-28/RF-69: el plazo depende del nivel según la escala de CADA
@@ -232,6 +238,39 @@ describe('NotificarPlazosProximosAVencer', () => {
       ['4', 'analista-B']
     ]);
     expect(obtenerEscala).toHaveBeenCalledTimes(2);
+  });
+
+  // RF-71 / RF-100 (tanda f): el aviso diario usa los plazos GUARDADOS del
+  // analista y dice cuáles.
+  test('usa los plazos guardados del analista, y la notificación dice cuáles', async () => {
+    const unDiaAtras = new Date(Date.now() - 1 * 24 * 60 * 60 * 1000);
+    const critica = new Vulnerabilidad('1', new IdentificadorCVE('CVE-2024-0001'), new CvssScore(10.0), 'desc', new TipoAccesoValue('Sí'), 1, undefined, undefined, undefined, unDiaAtras);
+    const analista = new Analista('analista-A', 'Ana', new Correo('ana@example.com'), 'hash', 'analista');
+    const escalas = new EscalaDeClasificacionRepositoryEnMemoria();
+    const servicioDeNotificaciones = servicioDeNotificacionesFalso();
+    const usecase = new NotificarPlazosProximosAVencer(
+      analistaRepositoryFalso([analista]),
+      vulnerabilidadRepositoryFalso({ 'analista-A': [critica] }),
+      emisorDeAlertasDePrueba(servicioDeNotificaciones),
+      escalas
+    );
+
+    // Con los recomendados (Crítico 7 días), al día 1 falta casi una semana.
+    await usecase.ejecutar();
+    expect(servicioDeNotificaciones.notificarPlazoProximoAVencer).not.toHaveBeenCalled();
+
+    // Con Crítico en 2 días guardado, vence mañana: entra en la ventana.
+    await escalas.guardar('analista-A', {
+      escala: EscalaDeClasificacion.CVSS,
+      plazos: PlazosDeRemediacion.personalizados({ Crítico: 2, Alto: 30, Moderado: 90, Bajo: 180 })
+    });
+    await usecase.ejecutar();
+    expect(servicioDeNotificaciones.notificarPlazoProximoAVencer).toHaveBeenCalledTimes(1);
+    expect(servicioDeNotificaciones.notificarPlazoProximoAVencer).toHaveBeenCalledWith(
+      critica,
+      'analista-A',
+      'Plazos propios: Crítico 2 días, Alto 30 días, Moderado 90 días, Bajo 180 días. Niveles de riesgo según: Escala CVSS (por defecto).'
+    );
   });
 });
 

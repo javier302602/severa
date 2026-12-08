@@ -4,8 +4,7 @@ import {
   esVariableNumericaValida,
   esVariableCategoricaValida,
   obtenerValorNumerico,
-  obtenerValorCategorico,
-  obtenerSeveridadPorDefecto
+  obtenerValorCategorico
 } from '../../../../src/domain/services/classification/VariablesVulnerabilidad';
 import { Vulnerabilidad } from '../../../../src/domain/entities/Vulnerabilidad';
 import { IdentificadorCVE } from '../../../../src/domain/shared/value-objects/IdentificadorCVE';
@@ -96,19 +95,6 @@ describe('VariablesVulnerabilidad — M-04 (retoma), Modo A', () => {
       expect(obtenerValorCategorico(baja, 'severidad', EscalaDeClasificacion.CVSS)).toBe('Bajo');
       expect(obtenerValorCategorico(ochoSiete, 'severidad', EscalaDeClasificacion.CVSS)).toBe('Alto');
       expect(obtenerValorCategorico(ochoSiete, 'severidad', propia)).toBe('Crítico');
-    });
-  });
-
-  describe('obtenerSeveridadPorDefecto', () => {
-    // Mismos umbrales que ClasificadorDeRiesgo (RF-69) — fuente única, no se
-    // reimplementan acá. Un caso por cada uno de los 4 niveles.
-    test.each([
-      [9.5, 'Crítica'],
-      [7.5, 'Alta'],
-      [5.0, 'Media'],
-      [2.0, 'Baja']
-    ])('CVSS %s -> severidad "%s"', (cvss, etiquetaEsperada) => {
-      expect(obtenerSeveridadPorDefecto(new CvssScore(cvss as number))).toBe(etiquetaEsperada);
     });
   });
 });

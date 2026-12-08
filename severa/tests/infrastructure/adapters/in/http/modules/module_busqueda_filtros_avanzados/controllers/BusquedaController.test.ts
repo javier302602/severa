@@ -25,7 +25,7 @@ jest.mock('../../../../../../../../src/infrastructure/config/container', () => {
   // RF-28 / RF-69: el analista B tiene una escala propia en la que su 5.5 es
   // Bajo (Moderado recién desde 6.0); A usa la de CVSS.
   const escalas = new EscalaDeClasificacionRepositoryEnMemoria();
-  escalas.escalas.set('analista-busqueda-B', EscalaDeClasificacion.personalizada({ moderado: 6, alto: 7, critico: 9 }));
+  escalas.guardar('analista-busqueda-B', EscalaDeClasificacion.personalizada({ moderado: 6, alto: 7, critico: 9 }));
 
   // Catálogos separados por analista, para los tests de scoping/IDOR.
   const catalogoPorAnalista: Record<string, InstanceType<typeof Vulnerabilidad>[]> = {

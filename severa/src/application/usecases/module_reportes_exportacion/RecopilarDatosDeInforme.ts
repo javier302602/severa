@@ -19,6 +19,7 @@ import { generarRanking } from '../../../domain/services/classification/MotorDeP
 import { generarInterpretacion } from '../../../domain/services/InterpretadorDeResultados';
 import { calcularCorrelacionPearson } from '../../../domain/services/descriptive-statistics/Correlacion';
 import { EscalaDeClasificacion } from '../../../domain/shared/value-objects/EscalaDeClasificacion';
+import { PlazosDeRemediacion } from '../../../domain/shared/value-objects/PlazosDeRemediacion';
 import {
   generarDatosHistogramaCvss,
   generarDatosHistogramaAgrupado,
@@ -91,13 +92,15 @@ function muestraRepresentativa(vulnerabilidades: Vulnerabilidad[], tamano: numbe
 //
 // RF-28 / RF-69: `escala` es la del analista (escalaVigente), y es la única
 // con la que se clasifica: tablas, gráficos por nivel, ranking y nivel
-// promedio salen de los mismos cortes que la pantalla.
+// promedio salen de los mismos cortes que la pantalla. RF-71: `plazos` son
+// los del analista (los mismos que usa el ranking de la pantalla).
 export async function recopilarDatosDeInforme(
   vulnerabilidadRepository: VulnerabilidadRepository,
   auditoriaRepository: AuditoriaRepository,
   generadoPara: string,
   analistaId: string,
-  escala: EscalaDeClasificacion
+  escala: EscalaDeClasificacion,
+  plazos: PlazosDeRemediacion
 ): Promise<DatosInforme> {
   const vulnerabilidades = await vulnerabilidadRepository.listar(analistaId);
   const aFila = (vulnerabilidad: Vulnerabilidad) => aFilaMuestra(vulnerabilidad, escala);
@@ -130,7 +133,8 @@ export async function recopilarDatosDeInforme(
     { media: resumenEstadistico.media, mediana: resumenEstadistico.mediana, coeficienteVariacion: resumenEstadistico.coeficienteVariacion },
     comparacionAccesoRemotoLocal,
     rankingUrgencia,
-    escala
+    escala,
+    plazos
   );
 
   const muestraDeRegistros = {
@@ -209,6 +213,7 @@ export async function recopilarDatosDeInforme(
     generadoEn: new Date(),
     generadoPara,
     escalaDeClasificacion: escala,
+    plazosDeRemediacion: plazos,
     totalVulnerabilidades: vulnerabilidades.length,
     resumenEstadistico,
     distribucionFrecuencias,
