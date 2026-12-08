@@ -299,6 +299,18 @@ export class PostgresDatasetGenericoRepository implements DatasetGenericoReposit
     );
   }
 
+  // RF-22: un solo DELETE de la fila original; versiones procesadas,
+  // registros y bitácora se van por ON DELETE CASCADE (migraciones 011 y 016)
+  // dentro de la misma sentencia. `dataset_original_id IS NULL` hace que una
+  // versión procesada no se pueda borrar suelta por acá.
+  async eliminarCarga(datasetOriginalId: string, analistaId: string): Promise<boolean> {
+    const result = await this.pool.query(
+      'DELETE FROM datasets_genericos WHERE id = $1 AND analista_id = $2 AND dataset_original_id IS NULL',
+      [datasetOriginalId, analistaId]
+    );
+    return (result.rowCount ?? 0) > 0;
+  }
+
   async listarBitacora(datasetOriginalId: string, analistaId: string): Promise<EntradaDeBitacoraDeDataset[]> {
     const result = await this.pool.query(
       `SELECT b.*, a.nombre AS nombre_analista

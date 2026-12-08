@@ -11,7 +11,7 @@ import { descargarArchivo } from '../../../src/utils/descargarArchivo';
 import { EnvoltorioQuery } from '../../testUtils';
 
 vi.mock('../../../src/api/analisisDatosService', () => ({
-  analisisDatosService: { listarVersiones: vi.fn(), obtenerBitacora: vi.fn(), exportarDataset: vi.fn(), listarDatasets: vi.fn() }
+  analisisDatosService: { listarVersiones: vi.fn(), obtenerBitacora: vi.fn(), exportarDataset: vi.fn(), listarSeries: vi.fn() }
 }));
 vi.mock('../../../src/utils/descargarArchivo', () => ({ descargarArchivo: vi.fn() }));
 
@@ -173,47 +173,63 @@ describe('VersionesSeccion', () => {
   });
 });
 
-describe('MisDatasets — RF-136', () => {
-  test('lista los datasets guardados y permite abrir el original o la última versión', async () => {
-    vi.mocked(analisisDatosService.listarDatasets).mockResolvedValue([
+describe('MisDatasets — RF-136 (los detalles de las series están en SeriesDeCargas.test.tsx)', () => {
+  test('cada carga permite abrir el original o su última versión', async () => {
+    vi.mocked(analisisDatosService.listarSeries).mockResolvedValue([
       {
-        datasetOriginalId: 'dataset-1',
-        nombreArchivo: 'encuesta.csv',
-        fechaCarga: '2026-03-01T10:00:00.000Z',
-        totalFilas: 60,
-        totalColumnas: 8,
-        versionesProcesadas: 2,
-        ultimaVersion: { datasetId: 'dataset-v2', version: 2, fecha: '2026-03-03T10:00:00.000Z' }
+        serieId: 'serie-1',
+        nombre: 'encuesta.csv',
+        cargas: [
+          {
+            datasetId: 'dataset-1',
+            numero: 1,
+            nombreArchivo: 'encuesta.csv',
+            fechaCarga: '2026-03-01T10:00:00.000Z',
+            totalFilas: 60,
+            columnas: ['a', 'b'],
+            versionesProcesadas: 2,
+            ultimaVersion: { datasetId: 'dataset-v2', version: 2, fecha: '2026-03-03T10:00:00.000Z' },
+            diferencias: null
+          }
+        ]
       },
       {
-        datasetOriginalId: 'dataset-9',
-        nombreArchivo: 'ventas.xlsx',
-        fechaCarga: '2026-02-01T10:00:00.000Z',
-        totalFilas: 3,
-        totalColumnas: 1,
-        versionesProcesadas: 0,
-        ultimaVersion: { datasetId: 'dataset-9', version: 0, fecha: '2026-02-01T10:00:00.000Z' }
+        serieId: 'serie-9',
+        nombre: 'ventas.xlsx',
+        cargas: [
+          {
+            datasetId: 'dataset-9',
+            numero: 1,
+            nombreArchivo: 'ventas.xlsx',
+            fechaCarga: '2026-02-01T10:00:00.000Z',
+            totalFilas: 3,
+            columnas: ['x'],
+            versionesProcesadas: 0,
+            ultimaVersion: { datasetId: 'dataset-9', version: 0, fecha: '2026-02-01T10:00:00.000Z' },
+            diferencias: null
+          }
+        ]
       }
     ]);
     const onAbrir = vi.fn();
 
     render(<MisDatasets abriendo={false} onAbrir={onAbrir} />, { wrapper: EnvoltorioQuery });
 
-    await userEvent.click(await screen.findByRole('button', { name: 'Abrir la versión 2 de encuesta.csv' }));
+    await userEvent.click(await screen.findByRole('button', { name: 'Abrir la versión 2 de encuesta.csv (carga 1)' }));
     expect(onAbrir).toHaveBeenLastCalledWith('dataset-v2');
-    await userEvent.click(screen.getByRole('button', { name: 'Abrir el original de encuesta.csv' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Abrir el original de encuesta.csv (carga 1)' }));
     expect(onAbrir).toHaveBeenLastCalledWith('dataset-1');
-    // Un dataset sin versiones procesadas solo ofrece el original.
-    expect(screen.getByRole('button', { name: 'Abrir el original de ventas.xlsx' })).toBeInTheDocument();
+    // Una carga sin versiones procesadas solo ofrece el original.
+    expect(screen.getByRole('button', { name: 'Abrir el original de ventas.xlsx (carga 1)' })).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /Abrir la versión \d+ de ventas.xlsx/ })).not.toBeInTheDocument();
   });
 
   test('sin datasets guardados no muestra nada (ni un título vacío)', async () => {
-    vi.mocked(analisisDatosService.listarDatasets).mockResolvedValue([]);
+    vi.mocked(analisisDatosService.listarSeries).mockResolvedValue([]);
 
     const { container } = render(<MisDatasets abriendo={false} onAbrir={vi.fn()} />, { wrapper: EnvoltorioQuery });
 
-    await waitFor(() => expect(analisisDatosService.listarDatasets).toHaveBeenCalled());
+    await waitFor(() => expect(analisisDatosService.listarSeries).toHaveBeenCalled());
     await waitFor(() => expect(container).toBeEmptyDOMElement());
   });
 });

@@ -6,6 +6,8 @@ import { AnalizarDatasetGenerico } from '../../../src/application/usecases/modul
 import { LectorDatasetGenerico } from '../../../src/infrastructure/adapters/out/dataset/parsers/LectorDatasetGenerico';
 import { SesionAnalisisStore } from '../../../src/application/ports/out/dataset/SesionAnalisisStore';
 import { DatasetGenericoRepository } from '../../../src/application/ports/out/persistencia/repositorios/DatasetGenericoRepository';
+import { SerieDeDatasetsRepositoryEnMemoria } from '../../dobles/SerieDeDatasetsRepositoryEnMemoria';
+import { DatasetGenericoRepositoryEnMemoria } from '../../dobles/DatasetGenericoRepositoryEnMemoria';
 
 function datasetGenericoRepositoryFalso(): jest.Mocked<DatasetGenericoRepository> {
   return {
@@ -20,7 +22,8 @@ function datasetGenericoRepositoryFalso(): jest.Mocked<DatasetGenericoRepository
     crearVersionProcesada: jest.fn(),
     registrarEnBitacora: jest.fn().mockResolvedValue(undefined),
     listarBitacora: jest.fn().mockResolvedValue([]),
-    actualizarCriterioClasificacion: jest.fn().mockResolvedValue(undefined)
+    actualizarCriterioClasificacion: jest.fn().mockResolvedValue(undefined),
+    eliminarCarga: jest.fn().mockResolvedValue(true)
   };
 }
 
@@ -49,7 +52,7 @@ describe('AnalizarDatasetGenerico — Mejora 4 (Análisis de Datos General) Fase
     };
     const datasetGenericoRepository = datasetGenericoRepositoryFalso();
 
-    const useCase = new AnalizarDatasetGenerico(lector as unknown as LectorDatasetGenerico, store, datasetGenericoRepository);
+    const useCase = new AnalizarDatasetGenerico(lector as unknown as LectorDatasetGenerico, store, datasetGenericoRepository, new SerieDeDatasetsRepositoryEnMemoria());
     const resultado = await useCase.ejecutar(rutaArchivo, 'analista-A', 'ventas.xlsx');
 
     expect(lector.leerArchivo).toHaveBeenCalledWith(rutaArchivo);
@@ -73,7 +76,7 @@ describe('AnalizarDatasetGenerico — Mejora 4 (Análisis de Datos General) Fase
     };
     const datasetGenericoRepository = datasetGenericoRepositoryFalso();
 
-    const useCase = new AnalizarDatasetGenerico(lector as unknown as LectorDatasetGenerico, store, datasetGenericoRepository);
+    const useCase = new AnalizarDatasetGenerico(lector as unknown as LectorDatasetGenerico, store, datasetGenericoRepository, new SerieDeDatasetsRepositoryEnMemoria());
     const resultado = await useCase.ejecutar(rutaArchivo, 'analista-A', 'ventas.xlsx');
 
     expect(resultado.datasetId).toEqual(expect.any(String));
@@ -121,7 +124,7 @@ describe('AnalizarDatasetGenerico — Mejora 4 (Análisis de Datos General) Fase
       orden.push('registros');
     });
 
-    await new AnalizarDatasetGenerico(lector as unknown as LectorDatasetGenerico, store, datasetGenericoRepository).ejecutar(
+    await new AnalizarDatasetGenerico(lector as unknown as LectorDatasetGenerico, store, datasetGenericoRepository, new SerieDeDatasetsRepositoryEnMemoria()).ejecutar(
       rutaArchivo,
       'analista-A',
       'ventas.xlsx'
@@ -147,7 +150,7 @@ describe('AnalizarDatasetGenerico — Mejora 4 (Análisis de Datos General) Fase
     datasetGenericoRepository.guardarRegistros.mockRejectedValue(new Error('base caída'));
 
     await expect(
-      new AnalizarDatasetGenerico(lector as unknown as LectorDatasetGenerico, store, datasetGenericoRepository).ejecutar(
+      new AnalizarDatasetGenerico(lector as unknown as LectorDatasetGenerico, store, datasetGenericoRepository, new SerieDeDatasetsRepositoryEnMemoria()).ejecutar(
         rutaArchivo,
         'analista-A',
         'ventas.xlsx'
@@ -170,7 +173,7 @@ describe('AnalizarDatasetGenerico — Mejora 4 (Análisis de Datos General) Fase
     };
     const datasetGenericoRepository = datasetGenericoRepositoryFalso();
 
-    const useCase = new AnalizarDatasetGenerico(lector as unknown as LectorDatasetGenerico, store, datasetGenericoRepository);
+    const useCase = new AnalizarDatasetGenerico(lector as unknown as LectorDatasetGenerico, store, datasetGenericoRepository, new SerieDeDatasetsRepositoryEnMemoria());
     await useCase.ejecutar(rutaArchivo, 'analista-A', 'ventas.xlsx');
 
     expect(datasetGenericoRepository.guardarRegistros).toHaveBeenCalledTimes(3);
@@ -194,7 +197,7 @@ describe('AnalizarDatasetGenerico — Mejora 4 (Análisis de Datos General) Fase
     };
     const datasetGenericoRepository = datasetGenericoRepositoryFalso();
 
-    const useCase = new AnalizarDatasetGenerico(lector as unknown as LectorDatasetGenerico, store, datasetGenericoRepository);
+    const useCase = new AnalizarDatasetGenerico(lector as unknown as LectorDatasetGenerico, store, datasetGenericoRepository, new SerieDeDatasetsRepositoryEnMemoria());
     await useCase.ejecutar(rutaArchivo, 'analista-A', 'ventas.xlsx');
 
     expect(datasetGenericoRepository.guardar).toHaveBeenCalledWith(
@@ -216,10 +219,77 @@ describe('AnalizarDatasetGenerico — Mejora 4 (Análisis de Datos General) Fase
     };
     const datasetGenericoRepository = datasetGenericoRepositoryFalso();
 
-    const useCase = new AnalizarDatasetGenerico(lector as unknown as LectorDatasetGenerico, store, datasetGenericoRepository);
+    const useCase = new AnalizarDatasetGenerico(lector as unknown as LectorDatasetGenerico, store, datasetGenericoRepository, new SerieDeDatasetsRepositoryEnMemoria());
     const resultado = await useCase.ejecutar(rutaArchivo, 'analista-A', 'ventas.xlsx');
 
     expect(resultado.perfilVariables).toHaveLength(1);
     expect(resultado.perfilVariables[0]).toMatchObject({ tipo: 'numerica', nombre: 'Precio', minimo: 10, maximo: 30 });
+  });
+});
+
+// RF-22 (Paso 3, tanda b): cada carga entra en una serie propia, y el sistema
+// sugiere —sin mover nada— la serie existente que más se le parece.
+describe('AnalizarDatasetGenerico — serie de la carga (RF-22)', () => {
+  function preparar() {
+    const datasets = new DatasetGenericoRepositoryEnMemoria();
+    const series = new SerieDeDatasetsRepositoryEnMemoria(datasets);
+    const store: SesionAnalisisStore = { crear: () => 'sesion', actualizarTiposCorregidos: () => true, obtener: () => undefined };
+    const cargar = (nombre: string, columnas: string[], analista = 'analista-A') => {
+      const lector = { leerArchivo: () => ({ columnas, filas: [Object.fromEntries(columnas.map((c) => [c, 1]))] }) };
+      return new AnalizarDatasetGenerico(lector as unknown as LectorDatasetGenerico, store, datasets, series).ejecutar(
+        crearArchivoTemporal(`${nombre}-${columnas.join()}`),
+        analista,
+        nombre
+      );
+    };
+    return { datasets, series, cargar };
+  }
+
+  test('la primera carga queda en una serie propia con el nombre del archivo y sin sugerencia', async () => {
+    const { series, cargar } = preparar();
+
+    const resultado = await cargar('abril.csv', ['Fecha', 'Ventas']);
+
+    expect(resultado.sugerenciaDeSerie).toBeNull();
+    expect(resultado.serie.nombre).toBe('abril.csv');
+    expect((await series.serieDeLaCarga(resultado.datasetId, 'analista-A'))?.id).toBe(resultado.serie.serieId);
+  });
+
+  test('sugiere la serie con el mismo nombre de archivo, pero la carga sigue en la suya hasta que el analista confirme', async () => {
+    const { series, cargar } = preparar();
+    const primera = await cargar('ventas.csv', ['Fecha', 'Ventas']);
+
+    const segunda = await cargar('Ventas.xlsx', ['Mes', 'Total', 'Región']);
+
+    expect(segunda.sugerenciaDeSerie).toEqual({
+      serieId: primera.serie.serieId,
+      nombre: 'ventas.csv',
+      motivo: 'mismo nombre de archivo («ventas.csv»), 0 de 3 columnas en común'
+    });
+    expect((await series.serieDeLaCarga(segunda.datasetId, 'analista-A'))?.id).toBe(segunda.serie.serieId);
+    expect(segunda.serie.serieId).not.toBe(primera.serie.serieId);
+  });
+
+  test('sugiere por columnas en común (al menos la mitad) aunque el nombre cambie', async () => {
+    const { cargar } = preparar();
+    const marzo = await cargar('marzo.csv', ['Fecha', 'Ventas', 'Región', 'Vendedor']);
+
+    const abril = await cargar('abril.csv', ['Fecha', 'Ventas', 'Región', 'Canal']);
+
+    expect(abril.sugerenciaDeSerie).toMatchObject({ serieId: marzo.serie.serieId, motivo: '3 de 4 columnas en común con «marzo.csv»' });
+  });
+
+  test('menos de la mitad de las columnas en común y otro nombre: ninguna sugerencia', async () => {
+    const { cargar } = preparar();
+    await cargar('clientes.csv', ['Id', 'Nombre', 'Correo', 'Ciudad']);
+
+    expect((await cargar('pedidos.csv', ['Id', 'Producto', 'Cantidad', 'Precio'])).sugerenciaDeSerie).toBeNull();
+  });
+
+  test('las series de otro analista nunca se sugieren', async () => {
+    const { cargar } = preparar();
+    await cargar('ventas.csv', ['Fecha', 'Ventas'], 'analista-B');
+
+    expect((await cargar('ventas.csv', ['Fecha', 'Ventas'])).sugerenciaDeSerie).toBeNull();
   });
 });

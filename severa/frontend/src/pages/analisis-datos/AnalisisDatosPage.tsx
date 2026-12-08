@@ -22,8 +22,10 @@ import type {
   DatasetAbierto,
   DiagnosticoDeCalidad,
   ResultadoDeAplicacionDePlantilla,
-  ResultadoDeLimpiezaAplicada
+  ResultadoDeLimpiezaAplicada,
+  SugerenciaDeSerie as SugerenciaDeSerieSugerida
 } from '../../api/analisisDatosService';
+import { SugerenciaDeSerie } from './SugerenciaDeSerie';
 import { nombreDeArchivoDeInforme, type OpcionesDescargaDeInforme } from '../../api/formatosDeInforme';
 import { DescargaDeInforme } from '../../components/ui/DescargaDeInforme';
 import { ComoSeLeyoElArchivo } from '../../components/ui/ComoSeLeyoElArchivo';
@@ -100,6 +102,8 @@ export function AnalisisDatosPage() {
   const [archivo, setArchivo] = useState<File | null>(null);
   const [pestanaActiva, setPestanaActiva] = useState<Pestana>('descriptivas');
   const [aviso, setAviso] = useState<string | null>(null);
+  // RF-22: la serie que el sistema sugiere para la carga recién subida.
+  const [sugerencia, setSugerencia] = useState<{ datasetId: string; sugerencia: SugerenciaDeSerieSugerida } | null>(null);
 
   const mutacionAnalizar = useAnalizarDataset();
   const mutacionAbrir = useAbrirDataset();
@@ -109,6 +113,7 @@ export function AnalisisDatosPage() {
     setAbierto(null);
     setArchivo(null);
     setAviso(null);
+    setSugerencia(null);
     setPestanaActiva('descriptivas');
     mutacionAnalizar.reset();
     mutacionAbrir.reset();
@@ -126,6 +131,9 @@ export function AnalisisDatosPage() {
     mutacionAnalizar.mutate(archivo, {
       onSuccess: (resultado) => {
         setAviso(null);
+        setSugerencia(
+          resultado.datasetId && resultado.sugerenciaDeSerie ? { datasetId: resultado.datasetId, sugerencia: resultado.sugerenciaDeSerie } : null
+        );
         setPestanaActiva('descriptivas');
         setAbierto({
           sesionId: resultado.sesionId,
@@ -145,6 +153,7 @@ export function AnalisisDatosPage() {
     mutacionAbrir.mutate(datasetId, {
       onSuccess: (resultado) => {
         mutacionInforme.reset();
+        setSugerencia(null);
         setAbierto(desdeDatasetAbierto(resultado));
         setPestanaActiva(pestana);
         setAviso(`Abriste ${resultado.version === 0 ? 'el original' : `la versión ${resultado.version}`} de «${resultado.nombreArchivo}».`);
@@ -264,6 +273,9 @@ export function AnalisisDatosPage() {
           </div>
 
           {abierto.lectura && <ComoSeLeyoElArchivo lectura={abierto.lectura} />}
+          {sugerencia && sugerencia.datasetId === datasetId && (
+            <SugerenciaDeSerie datasetId={sugerencia.datasetId} nombreArchivo={abierto.nombreArchivo} sugerencia={sugerencia.sugerencia} />
+          )}
 
           {aviso && (
             <p className={CLASE_AVISO_DE_EXITO} role="status">

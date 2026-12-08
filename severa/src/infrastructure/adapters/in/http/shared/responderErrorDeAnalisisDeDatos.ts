@@ -1,6 +1,7 @@
 import { Response } from 'express';
 import { SesionAnalisisNoEncontradaError } from '../../../../../domain/errors/SesionAnalisisNoEncontradaError';
 import { DatasetGenericoNoEncontradoError } from '../../../../../domain/errors/DatasetGenericoNoEncontradoError';
+import { SerieDeDatasetsNoEncontradaError } from '../../../../../domain/errors/SeriesDeDatasetsErrors';
 import {
   NombreDePlantillaRepetidoError,
   PlantillaDeAnalisisNoEncontradaError,
@@ -23,6 +24,7 @@ export function responderErrorDeAnalisisDeDatos(res: Response, error: unknown): 
   if (
     error instanceof SesionAnalisisNoEncontradaError ||
     error instanceof DatasetGenericoNoEncontradoError ||
+    error instanceof SerieDeDatasetsNoEncontradaError ||
     error instanceof PlantillaDeAnalisisNoEncontradaError
   ) {
     res.status(404).json({ error: error.message });

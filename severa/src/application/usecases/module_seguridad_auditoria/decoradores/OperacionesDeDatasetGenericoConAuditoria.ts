@@ -37,9 +37,9 @@ import {
 //   - imputación:   ídem, un segundo registro ('ImputarDatasetGenerico')
 //                   cuando la limpieza imputó algo
 //   - exportación:  ExportarDatasetGenericoConAuditoria
-//   - eliminación:  no existe como operación — el sistema no tiene forma de
-//                   borrar un dataset genérico (solo se va con la cuenta,
-//                   RF-98, que ya audita EliminarCuentaConAuditoria)
+//   - eliminación:  EliminarCargaDeDatasetConAuditoria (RF-22, ver
+//                   SeriesDeDatasetsConAuditoria.ts), junto con mover una
+//                   carga de serie
 // y además las tres que cambian cómo se interpreta un dataset: corrección de
 // tipo (RF-111), variable objetivo (RF-110) y criterio de clasificación
 // (RF-139).

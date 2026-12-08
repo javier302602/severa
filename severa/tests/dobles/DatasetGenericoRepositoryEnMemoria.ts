@@ -105,6 +105,19 @@ export class DatasetGenericoRepositoryEnMemoria implements DatasetGenericoReposi
     return this.bitacora.filter((entrada) => entrada.datasetOriginalId === datasetOriginalId && entrada.analistaId === analistaId);
   }
 
+  // Como el DELETE con cascada de Postgres: el original, sus versiones, sus
+  // registros y su bitácora. Una versión procesada suelta no se borra.
+  async eliminarCarga(datasetOriginalId: string, analistaId: string): Promise<boolean> {
+    const original = this.datasets.get(datasetOriginalId);
+    if (!original || original.analistaId !== analistaId || !original.esOriginal) return false;
+
+    const familia = new Set((await this.listarVersiones(datasetOriginalId, analistaId)).map((dataset) => dataset.id));
+    familia.forEach((id) => this.datasets.delete(id));
+    this.registros.splice(0, this.registros.length, ...this.registros.filter((registro) => !familia.has(registro.datasetId)));
+    this.bitacora.splice(0, this.bitacora.length, ...this.bitacora.filter((entrada) => entrada.datasetOriginalId !== datasetOriginalId));
+    return true;
+  }
+
   private reemplazar(id: string, analistaId: string, cambio: (dataset: DatasetGenerico) => DatasetGenerico): void {
     const dataset = this.datasets.get(id);
     // Igual que un UPDATE ... WHERE id = $1 AND analista_id = $2: si no es

@@ -34,7 +34,8 @@ export interface NuevaVersionProcesada {
 //
 // RF-137 (protección del original): esta interfaz no tiene, a propósito,
 // ningún método que modifique o reemplace los registros de un dataset ni su
-// lista de columnas. Lo único que se puede cambiar de un dataset ya cargado
+// lista de columnas (borrar una carga entera, eliminarCarga, no es
+// modificarla: se va completa, con todas sus versiones). Lo único que se puede cambiar de un dataset ya cargado
 // es su configuración (criterio, tipos corregidos, variable objetivo). Toda
 // transformación pasa por crearVersionProcesada, que solo sabe insertar un
 // dataset nuevo. La base de datos refuerza lo mismo con disparadores
@@ -81,4 +82,10 @@ export interface DatasetGenericoRepository {
   registrarEnBitacora(dataset: DatasetGenerico, operaciones: OperacionParaBitacora[], fecha: Date): Promise<void>;
   // Toda la historia de la familia, en orden cronológico.
   listarBitacora(datasetOriginalId: string, analistaId: string): Promise<EntradaDeBitacoraDeDataset[]>;
+
+  // RF-22 (decisión de Angel): borra una carga —el original— con todo su
+  // árbol: versiones procesadas, registros y bitácora. Es lo único que borra
+  // datos de un dataset, y solo acepta el id de un original del analista.
+  // Devuelve false si no había nada que borrar. La auditoría no se toca.
+  eliminarCarga(datasetOriginalId: string, analistaId: string): Promise<boolean>;
 }

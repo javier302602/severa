@@ -54,6 +54,65 @@ export interface DiagnosticoDataset extends DiagnosticoDeCalidad {
   datasetId?: string;
   // Cómo se leyó un .csv/.tsv; null en .xlsx/.xls/.json.
   lectura?: LecturaDelArchivo | null;
+  // RF-22: la serie propia en la que quedó la carga, y la serie existente
+  // que más se le parece (null si ninguna). La carga no se mueve sola.
+  serie?: { serieId: string; nombre: string };
+  sugerenciaDeSerie?: SugerenciaDeSerie | null;
+}
+
+// RF-22 (M-03): las cargas sucesivas de un mismo dataset forman una serie.
+export interface SugerenciaDeSerie {
+  serieId: string;
+  nombre: string;
+  motivo: string;
+}
+
+export interface DiferenciasConLaCargaAnterior {
+  diferenciaDeFilas: number | null;
+  columnasAgregadas: string[];
+  columnasQuitadas: string[];
+  // 'sin_hash': alguna se cargó antes de que se guardara el hash del archivo.
+  contenido: 'identico' | 'distinto' | 'sin_hash';
+}
+
+export interface ResumenDeCarga {
+  datasetId: string;
+  // Su lugar en la serie: 1 = la más vieja.
+  numero: number;
+  nombreArchivo: string;
+  fechaCarga: string;
+  totalFilas: number | null;
+  columnas: string[];
+  versionesProcesadas: number;
+  ultimaVersion: { datasetId: string; version: number; fecha: string };
+  diferencias: DiferenciasConLaCargaAnterior | null;
+}
+
+export interface ResumenDeSerie {
+  serieId: string;
+  nombre: string;
+  // De la más vieja a la más nueva.
+  cargas: ResumenDeCarga[];
+}
+
+export type DestinoDeCarga = { serieId: string } | { nuevaSerie: string };
+
+export interface ResultadoDeMoverCarga {
+  datasetId: string;
+  nombreArchivo: string;
+  serieAnterior: { serieId: string; nombre: string } | null;
+  serieNueva: { serieId: string; nombre: string };
+  serieAnteriorDescartada: boolean;
+  huboCambio: boolean;
+}
+
+export interface ResultadoDeEliminarCarga {
+  datasetId: string;
+  nombreArchivo: string;
+  totalFilas: number | null;
+  versionesProcesadasEliminadas: number;
+  serie: { serieId: string; nombre: string } | null;
+  serieDescartada: boolean;
 }
 
 // RF-110: lo que el analista decidió sobre la variable objetivo. El sistema
@@ -471,6 +530,15 @@ export const analisisDatosService = {
   abrirDataset: (datasetId: string): Promise<DatasetAbierto> => httpClient.post(`/analisis-datos/${datasetId}/abrir`),
   obtenerBitacora: (datasetId: string): Promise<EntradaDeBitacora[]> => httpClient.get(`/analisis-datos/${datasetId}/bitacora`),
   exportarDataset: (datasetId: string): Promise<Blob> => httpClient.get(`/analisis-datos/${datasetId}/exportar`),
+
+  // RF-22 (M-03): series de cargas. Restaurar una carga anterior es abrirla
+  // (abrirDataset).
+  listarSeries: (): Promise<ResumenDeSerie[]> => httpClient.get('/analisis-datos/series'),
+  moverCarga: (datasetId: string, destino: DestinoDeCarga): Promise<ResultadoDeMoverCarga> =>
+    httpClient.put(`/analisis-datos/${datasetId}/serie`, destino),
+  // `confirmacion`: el nombre exacto del archivo; el backend no borra nada si no coincide.
+  eliminarCarga: (datasetId: string, confirmacion: string): Promise<ResultadoDeEliminarCarga> =>
+    httpClient.delete(`/analisis-datos/${datasetId}`, { confirmacion }),
 
   // RF-12 (M-02): plantillas de análisis.
   listarPlantillas: (): Promise<PlantillaDeAnalisis[]> => httpClient.get('/plantillas-analisis'),

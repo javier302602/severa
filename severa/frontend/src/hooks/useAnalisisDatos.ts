@@ -1,5 +1,10 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { analisisDatosService, type DecisionDeTratamiento, type TipoColumnaDetallado } from '../api/analisisDatosService';
+import {
+  analisisDatosService,
+  type DecisionDeTratamiento,
+  type DestinoDeCarga,
+  type TipoColumnaDetallado
+} from '../api/analisisDatosService';
 import type { OpcionesDescargaDeInforme } from '../api/formatosDeInforme';
 
 // Mejora 4 (Análisis de Datos General) — Fase 6. sesionId vive en el estado
@@ -9,7 +14,9 @@ import type { OpcionesDescargaDeInforme } from '../api/formatosDeInforme';
 // sobrevivir a un refresh de la página.
 // Lo guardado (datasets, versiones, bitácora) no cuelga de una sesión: vive
 // bajo otra clave, para que cerrar o reemplazar la sesión no lo descarte.
-const CLAVE_DATASETS = ['analisis-datos-guardados', 'datasets'] as const;
+// RF-22: la lista de lo guardado son las series de cargas (cada carga con
+// sus versiones). Se invalida al cargar, limpiar, mover y borrar.
+const CLAVE_SERIES = ['analisis-datos-guardados', 'series'] as const;
 const CLAVE_VERSIONES = ['analisis-datos-guardados', 'versiones'] as const;
 const CLAVE_BITACORAS = ['analisis-datos-guardados', 'bitacora'] as const;
 
@@ -19,7 +26,7 @@ export function useAnalizarDataset() {
     mutationFn: (archivo: File) => analisisDatosService.analizar(archivo),
     // El archivo recién analizado queda guardado: aparece en "Mis datasets".
     onSuccess: () => {
-      void queryClient.invalidateQueries({ queryKey: CLAVE_DATASETS });
+      void queryClient.invalidateQueries({ queryKey: CLAVE_SERIES });
     }
   });
 }
@@ -130,7 +137,7 @@ export function useAplicarLimpieza(sesionId: string) {
     onSuccess: () => {
       // Hay una versión nueva, entradas nuevas en la bitácora y una
       // notificación de resumen (RF-122) esperando en la campanita.
-      void queryClient.invalidateQueries({ queryKey: CLAVE_DATASETS });
+      void queryClient.invalidateQueries({ queryKey: CLAVE_SERIES });
       void queryClient.invalidateQueries({ queryKey: CLAVE_VERSIONES });
       void queryClient.invalidateQueries({ queryKey: CLAVE_BITACORAS });
       void queryClient.invalidateQueries({ queryKey: ['notificaciones'] });
@@ -140,8 +147,33 @@ export function useAplicarLimpieza(sesionId: string) {
 
 // --- M-12: versiones y bitácora -----------------------------------------------
 
-export function useDatasetsGuardados() {
-  return useQuery({ queryKey: CLAVE_DATASETS, queryFn: analisisDatosService.listarDatasets });
+export function useSeriesDeDatasets() {
+  return useQuery({ queryKey: CLAVE_SERIES, queryFn: analisisDatosService.listarSeries });
+}
+
+// RF-22: mover una carga de serie (también: confirmar la sugerencia al cargar).
+export function useMoverCarga() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({ datasetId, destino }: { datasetId: string; destino: DestinoDeCarga }) => analisisDatosService.moverCarga(datasetId, destino),
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: CLAVE_SERIES });
+    }
+  });
+}
+
+// RF-22: borrar una carga con todo su árbol de limpieza.
+export function useEliminarCarga() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({ datasetId, confirmacion }: { datasetId: string; confirmacion: string }) =>
+      analisisDatosService.eliminarCarga(datasetId, confirmacion),
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: CLAVE_SERIES });
+      void queryClient.invalidateQueries({ queryKey: CLAVE_VERSIONES });
+      void queryClient.invalidateQueries({ queryKey: CLAVE_BITACORAS });
+    }
+  });
 }
 
 export function useVersionesDeDataset(datasetId: string | null) {

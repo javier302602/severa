@@ -6,6 +6,9 @@ interface ConfirmModalProps {
   textoConfirmar?: string;
   textoCancelar?: string;
   confirmando?: boolean;
+  // Para confirmaciones que piden algo más que un clic (escribir el nombre
+  // de lo que se borra): el botón queda apagado hasta que se cumpla.
+  confirmarDeshabilitado?: boolean;
   onConfirmar: () => void;
   onCancelar: () => void;
 }
@@ -21,6 +24,7 @@ export function ConfirmModal({
   textoConfirmar = 'Confirmar',
   textoCancelar = 'Cancelar',
   confirmando = false,
+  confirmarDeshabilitado = false,
   onConfirmar,
   onCancelar
 }: ConfirmModalProps) {
@@ -48,7 +52,7 @@ export function ConfirmModal({
           <button
             type="button"
             onClick={onConfirmar}
-            disabled={confirmando}
+            disabled={confirmando || confirmarDeshabilitado}
             className="rounded-md bg-red-600 px-3 py-1.5 text-sm font-medium text-white hover:bg-red-700 disabled:opacity-50"
           >
             {confirmando ? 'Procesando…' : textoConfirmar}

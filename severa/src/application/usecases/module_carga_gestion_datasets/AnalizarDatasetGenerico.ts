@@ -9,6 +9,8 @@ import { DatasetGenericoRepository } from '../../ports/out/persistencia/reposito
 import { DatasetGenerico, LINAJE_DE_ORIGINAL, VARIABLE_OBJETIVO_PENDIENTE } from '../../../domain/entities/DatasetGenerico';
 import { RegistroDatasetGenerico } from '../../../domain/entities/RegistroDatasetGenerico';
 import { calcularHashSha256Archivo } from '../../utils/CalcularHashSha256Archivo';
+import { SerieDeDatasetsRepository } from '../../ports/out/persistencia/repositorios/SerieDeDatasetsRepository';
+import { SerieParaSugerir, SugerenciaDeSerie, sugerirSerie } from '../../../domain/services/series-de-datasets/SeriesDeDatasets';
 
 // Tamaño de lote para guardarRegistros() — mismo criterio que ImportarDataset.ts
 // (TAMANO_DE_LOTE): con JSONB por fila hay incluso más margen (5 parámetros
@@ -26,8 +28,29 @@ export class AnalizarDatasetGenerico implements AnalizarDatasetGenericoUseCase {
   constructor(
     private readonly lectorDatasetGenerico: LectorDatasetGenerico,
     private readonly sesionAnalisisStore: SesionAnalisisStore,
-    private readonly datasetGenericoRepository: DatasetGenericoRepository
+    private readonly datasetGenericoRepository: DatasetGenericoRepository,
+    private readonly serieDeDatasetsRepository: SerieDeDatasetsRepository
   ) {}
+
+  // RF-22: la serie que más se parece a la carga nueva, entre las que el
+  // analista ya tiene (todavía sin la serie propia de esta carga). Solo una
+  // sugerencia: la carga no se mueve hasta que el analista la confirme.
+  private async sugerirSerie(analistaId: string, nombreArchivo: string, columnas: string[]): Promise<SugerenciaDeSerie | null> {
+    const [series, todos] = await Promise.all([this.serieDeDatasetsRepository.listar(analistaId), this.datasetGenericoRepository.listarTodos(analistaId)]);
+    const originales = new Map(todos.filter((dataset) => dataset.esOriginal).map((dataset) => [dataset.id, dataset]));
+
+    const candidatas: Array<SerieParaSugerir & { ultima: number }> = series.map((serie) => {
+      const cargas = serie.cargas.map((id) => originales.get(id)).filter((carga): carga is DatasetGenerico => carga !== undefined);
+      return {
+        serieId: serie.id,
+        nombre: serie.nombre,
+        cargas: cargas.map((carga) => ({ nombreArchivo: carga.nombreArchivo, columnas: carga.columnas })),
+        ultima: Math.max(0, ...cargas.map((carga) => carga.fechaCarga.getTime()))
+      };
+    });
+    // Ante un empate gana la serie con la carga más reciente.
+    return sugerirSerie({ nombreArchivo, columnas }, candidatas.sort((a, b) => b.ultima - a.ultima));
+  }
 
   async ejecutar(rutaArchivo: string, analistaId: string, nombreArchivoOriginal: string): Promise<ResultadoAnalisisDataset> {
     // RF-135: se calcula ANTES de parsear, sobre el archivo tal como llegó —
@@ -41,13 +64,23 @@ export class AnalizarDatasetGenerico implements AnalizarDatasetGenericoUseCase {
     // para consolidarlo en la respuesta de /analizar.
     const perfilVariables = calcularEstadisticasDescriptivas(columnas, filas);
 
+    const sugerenciaDeSerie = await this.sugerirSerie(analistaId, nombreArchivoOriginal, columnas);
+
     const datasetId = randomUUID();
+    const fechaCarga = new Date();
     await this.datasetGenericoRepository.guardar(
       new DatasetGenerico(
         datasetId, analistaId, nombreArchivoOriginal, columnas, 'archivo', null, diagnostico.filasDuplicadas,
-        new Date(), null, null, hashOriginalSha256, LINAJE_DE_ORIGINAL, {}, VARIABLE_OBJETIVO_PENDIENTE, filas.length
+        fechaCarga, null, null, hashOriginalSha256, LINAJE_DE_ORIGINAL, {}, VARIABLE_OBJETIVO_PENDIENTE, filas.length
       )
     );
+
+    // RF-22: toda carga nueva entra en una serie propia, con el nombre del
+    // archivo. Pasar a la serie sugerida es una decisión del analista (PUT
+    // /analisis-datos/:datasetId/serie), nunca automática.
+    const serie = { serieId: randomUUID(), nombre: nombreArchivoOriginal };
+    await this.serieDeDatasetsRepository.crear({ id: serie.serieId, analistaId, nombre: serie.nombre, fechaCreacion: fechaCarga });
+    await this.serieDeDatasetsRepository.asignarCarga(datasetId, serie.serieId, analistaId);
 
     // `posicion` conserva el orden del archivo: es el orden en que el dataset
     // se exporta y se vuelve a abrir (antes salía ordenado por un id al azar).
@@ -69,7 +102,9 @@ export class AnalizarDatasetGenerico implements AnalizarDatasetGenericoUseCase {
       perfilVariables,
       sesionId,
       datasetId,
-      lectura: lectura ? resumirLectura(lectura) : null
+      lectura: lectura ? resumirLectura(lectura) : null,
+      serie,
+      sugerenciaDeSerie
     };
   }
 }

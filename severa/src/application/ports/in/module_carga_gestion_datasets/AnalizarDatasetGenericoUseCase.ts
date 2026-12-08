@@ -1,5 +1,6 @@
 import { DiagnosticoDataset } from '../../../../domain/services/data-cleaning/CalidadDeDatosGenerico';
 import { ResumenColumna } from '../../../../domain/services/descriptive-statistics/EstadisticasDescriptivasGenerico';
+import { SugerenciaDeSerie } from '../../../../domain/services/series-de-datasets/SeriesDeDatasets';
 
 // Cómo se leyó un .csv/.tsv: codificación, separador y convención decimal,
 // en palabras para el analista, más las columnas que quedaron como texto por
@@ -28,6 +29,11 @@ export interface ResultadoAnalisisDataset {
   // AnalizarDatasetGenerico.ts. Se mantienen separados a propósito en esta
   // ronda: unificarlos tocaría SesionAnalisisStore, fuera de alcance.
   datasetId: string;
+  // RF-22: la serie propia en la que quedó la carga, y la serie existente
+  // que más se le parece (null si ninguna), para que el analista confirme si
+  // la quiere ahí.
+  serie: { serieId: string; nombre: string };
+  sugerenciaDeSerie: SugerenciaDeSerie | null;
 }
 
 export interface AnalizarDatasetGenericoUseCase {

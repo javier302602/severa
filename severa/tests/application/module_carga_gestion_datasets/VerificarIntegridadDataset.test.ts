@@ -20,7 +20,8 @@ function repositorioFalso(dataset: DatasetGenerico | null): jest.Mocked<DatasetG
     crearVersionProcesada: jest.fn(),
     registrarEnBitacora: jest.fn().mockResolvedValue(undefined),
     listarBitacora: jest.fn().mockResolvedValue([]),
-    actualizarCriterioClasificacion: jest.fn()
+    actualizarCriterioClasificacion: jest.fn(),
+    eliminarCarga: jest.fn().mockResolvedValue(true)
   };
 }
 

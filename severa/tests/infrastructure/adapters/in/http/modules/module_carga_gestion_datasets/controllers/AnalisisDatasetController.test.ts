@@ -21,7 +21,9 @@ jest.mock('../../../../../../../../src/infrastructure/config/container', () => (
         },
         perfilVariables: [{ tipo: 'categorica', nombre: 'Producto', valoresValidos: 2, valoresUnicos: 2, masFrecuente: [] }],
         sesionId: 'sesion-mock-123',
-        datasetId: 'dataset-mock-123'
+        datasetId: 'dataset-mock-123',
+        serie: { serieId: 'serie-propia', nombre: 'productos.xlsx' },
+        sugerenciaDeSerie: { serieId: 'serie-vieja', nombre: 'productos-marzo.xlsx', motivo: '1 de 1 columnas en común con «productos-marzo.xlsx»' }
       })
     },
     exportarDatasetGenericoUseCase: {
@@ -84,6 +86,9 @@ describe('AnalisisDatasetController — Mejora 4 (Análisis de Datos General) Fa
     expect(res.body.totalFilas).toBe(2);
     expect(res.body.sesionId).toBe('sesion-mock-123');
     expect(res.body.datasetId).toBe('dataset-mock-123');
+    // RF-22: la serie propia de la carga y la sugerencia viajan en la respuesta.
+    expect(res.body.serie).toEqual({ serieId: 'serie-propia', nombre: 'productos.xlsx' });
+    expect(res.body.sugerenciaDeSerie).toMatchObject({ serieId: 'serie-vieja' });
     // RF-106/RF-112: completitudGeneral (del diagnóstico) y perfilVariables
     // (resumen consolidado) viajan en la misma respuesta.
     expect(res.body.completitudGeneral).toBe(100);

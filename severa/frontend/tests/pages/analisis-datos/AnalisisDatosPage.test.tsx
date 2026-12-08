@@ -1,6 +1,6 @@
 import { Fragment, StrictMode } from 'react';
 import { describe, test, expect, vi, afterEach, beforeEach } from 'vitest';
-import { render, screen, waitFor } from '@testing-library/react';
+import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { AnalisisDatosPage } from '../../../src/pages/analisis-datos/AnalisisDatosPage';
 import { analisisDatosService, type DatasetAbierto, type DiagnosticoColumna } from '../../../src/api/analisisDatosService';
@@ -11,7 +11,8 @@ import { EnvoltorioQuery, EnvoltorioQueryConRutas } from '../../testUtils';
 vi.mock('../../../src/api/analisisDatosService', () => ({
   analisisDatosService: {
     analizar: vi.fn(),
-    listarDatasets: vi.fn(),
+    listarSeries: vi.fn(),
+    moverCarga: vi.fn(),
     abrirDataset: vi.fn(),
     obtenerEstadisticasDescriptivas: vi.fn(),
     obtenerPropuestaDeLimpieza: vi.fn(),
@@ -48,14 +49,23 @@ const abierto = (cambios: Partial<DatasetAbierto>): DatasetAbierto => ({
   ...cambios
 });
 
+// RF-22: "Mis datasets" lista series de cargas; esta tiene una sola.
 const DATASET_GUARDADO = {
-  datasetOriginalId: 'dataset-1',
-  nombreArchivo: 'encuesta.csv',
-  fechaCarga: '2026-03-01T10:00:00.000Z',
-  totalFilas: 10,
-  totalColumnas: 1,
-  versionesProcesadas: 1,
-  ultimaVersion: { datasetId: 'dataset-v1', version: 1, fecha: '2026-03-02T10:00:00.000Z' }
+  serieId: 'serie-1',
+  nombre: 'encuesta.csv',
+  cargas: [
+    {
+      datasetId: 'dataset-1',
+      numero: 1,
+      nombreArchivo: 'encuesta.csv',
+      fechaCarga: '2026-03-01T10:00:00.000Z',
+      totalFilas: 10,
+      columnas: ['edad'],
+      versionesProcesadas: 1,
+      ultimaVersion: { datasetId: 'dataset-v1', version: 1, fecha: '2026-03-02T10:00:00.000Z' },
+      diferencias: null
+    }
+  ]
 };
 
 async function subirArchivo() {
@@ -67,7 +77,7 @@ async function subirArchivo() {
 
 describe('AnalisisDatosPage', () => {
   beforeEach(() => {
-    vi.mocked(analisisDatosService.listarDatasets).mockResolvedValue([]);
+    vi.mocked(analisisDatosService.listarSeries).mockResolvedValue([]);
     vi.mocked(analisisDatosService.obtenerEstadisticasDescriptivas).mockResolvedValue({ columnas: [] });
     vi.mocked(analisisDatosService.listarVersiones).mockResolvedValue([]);
     vi.mocked(analisisDatosService.obtenerBitacora).mockResolvedValue([]);
@@ -102,6 +112,72 @@ describe('AnalisisDatosPage', () => {
     ]);
     // RF-111: el tipo de cada variable se puede corregir desde la tabla.
     expect(screen.getByLabelText('Tipo de edad')).toBeEnabled();
+  });
+
+  // RF-22: la carga quedó en su serie propia; pasar a la sugerida es decisión del analista.
+  test('sugiere una serie al cargar y, si el analista confirma, mueve la carga ahí', async () => {
+    vi.mocked(analisisDatosService.analizar).mockResolvedValue({
+      sesionId: 'sesion-1',
+      datasetId: 'dataset-2',
+      totalFilas: 10,
+      filasDuplicadas: 0,
+      columnas: [columna('edad', 2)],
+      serie: { serieId: 'serie-propia', nombre: 'encuesta.csv' },
+      sugerenciaDeSerie: { serieId: 'serie-marzo', nombre: 'encuesta-marzo.csv', motivo: '1 de 1 columnas en común con «encuesta-marzo.csv»' }
+    });
+    vi.mocked(analisisDatosService.moverCarga).mockResolvedValue({
+      datasetId: 'dataset-2',
+      nombreArchivo: 'encuesta.csv',
+      serieAnterior: { serieId: 'serie-propia', nombre: 'encuesta.csv' },
+      serieNueva: { serieId: 'serie-marzo', nombre: 'encuesta-marzo.csv' },
+      serieAnteriorDescartada: true,
+      huboCambio: true
+    });
+    render(<AnalisisDatosPage />, { wrapper: EnvoltorioQueryConRutas });
+
+    await subirArchivo();
+
+    const sugerencia = await screen.findByRole('region', { name: 'Sugerencia de serie' });
+    expect(sugerencia).toHaveTextContent('Esta carga se parece a la serie «encuesta-marzo.csv» (1 de 1 columnas en común con «encuesta-marzo.csv»).');
+    expect(analisisDatosService.moverCarga).not.toHaveBeenCalled();
+
+    await userEvent.click(within(sugerencia).getByRole('button', { name: 'Sí, agregarla a «encuesta-marzo.csv»' }));
+
+    expect(analisisDatosService.moverCarga).toHaveBeenCalledWith('dataset-2', { serieId: 'serie-marzo' });
+    expect(await screen.findByText('«encuesta.csv» quedó en la serie «encuesta-marzo.csv», como una carga más.')).toBeInTheDocument();
+  });
+
+  test('"No, dejarla aparte" cierra la sugerencia sin mover nada; sin sugerencia no aparece', async () => {
+    vi.mocked(analisisDatosService.analizar).mockResolvedValue({
+      sesionId: 'sesion-1',
+      datasetId: 'dataset-2',
+      totalFilas: 10,
+      filasDuplicadas: 0,
+      columnas: [columna('edad', 2)],
+      serie: { serieId: 'serie-propia', nombre: 'encuesta.csv' },
+      sugerenciaDeSerie: { serieId: 'serie-marzo', nombre: 'encuesta-marzo.csv', motivo: 'mismo nombre de archivo' }
+    });
+    render(<AnalisisDatosPage />, { wrapper: EnvoltorioQueryConRutas });
+    await subirArchivo();
+
+    await userEvent.click(await screen.findByRole('button', { name: 'No, dejarla aparte' }));
+
+    expect(screen.queryByRole('region', { name: 'Sugerencia de serie' })).not.toBeInTheDocument();
+    expect(analisisDatosService.moverCarga).not.toHaveBeenCalled();
+
+    await userEvent.click(screen.getByRole('button', { name: 'Cerrar y elegir otro' }));
+    vi.mocked(analisisDatosService.analizar).mockResolvedValue({
+      sesionId: 'sesion-2',
+      datasetId: 'dataset-3',
+      totalFilas: 10,
+      filasDuplicadas: 0,
+      columnas: [columna('edad', 2)],
+      serie: { serieId: 'serie-3', nombre: 'encuesta.csv' },
+      sugerenciaDeSerie: null
+    });
+    await subirArchivo();
+    expect(await screen.findByTestId('version-abierta')).toHaveTextContent('Original');
+    expect(screen.queryByRole('region', { name: 'Sugerencia de serie' })).not.toBeInTheDocument();
   });
 
   test('un CSV recién cargado dice cómo se leyó y qué columnas quedaron como texto', async () => {
@@ -168,13 +244,13 @@ describe('AnalisisDatosPage', () => {
   });
 
   test('RF-136: abrir desde "Mis datasets" una versión guardada, sin volver a subir el archivo', async () => {
-    vi.mocked(analisisDatosService.listarDatasets).mockResolvedValue([DATASET_GUARDADO]);
+    vi.mocked(analisisDatosService.listarSeries).mockResolvedValue([DATASET_GUARDADO]);
     vi.mocked(analisisDatosService.abrirDataset).mockResolvedValue(
       abierto({ sesionId: 'sesion-9', datasetId: 'dataset-v1', version: 1, versionBase: 0, diagnostico: { totalFilas: 8, filasDuplicadas: 0, columnas: [columna('edad', 0)] } })
     );
     render(<AnalisisDatosPage />, { wrapper: EnvoltorioQueryConRutas });
 
-    await userEvent.click(await screen.findByRole('button', { name: 'Abrir la versión 1 de encuesta.csv' }));
+    await userEvent.click(await screen.findByRole('button', { name: 'Abrir la versión 1 de encuesta.csv (carga 1)' }));
 
     expect(await screen.findByTestId('version-abierta')).toHaveTextContent('Versión 1');
     expect(analisisDatosService.abrirDataset).toHaveBeenCalledWith('dataset-v1');
@@ -186,18 +262,18 @@ describe('AnalisisDatosPage', () => {
   });
 
   test('si no se puede abrir el dataset, muestra el error y sigue en la pantalla de entrada', async () => {
-    vi.mocked(analisisDatosService.listarDatasets).mockResolvedValue([DATASET_GUARDADO]);
+    vi.mocked(analisisDatosService.listarSeries).mockResolvedValue([DATASET_GUARDADO]);
     vi.mocked(analisisDatosService.abrirDataset).mockRejectedValue(new HttpError(404, 'Dataset no encontrado'));
     render(<AnalisisDatosPage />, { wrapper: EnvoltorioQueryConRutas });
 
-    await userEvent.click(await screen.findByRole('button', { name: 'Abrir el original de encuesta.csv' }));
+    await userEvent.click(await screen.findByRole('button', { name: 'Abrir el original de encuesta.csv (carga 1)' }));
 
     expect(await screen.findByRole('alert')).toHaveTextContent('Dataset no encontrado');
     expect(screen.queryByTestId('version-abierta')).not.toBeInTheDocument();
   });
 
   test('RF-120/136/137: después de una limpieza la página pasa a trabajar sobre la versión nueva y lo avisa', async () => {
-    vi.mocked(analisisDatosService.listarDatasets).mockResolvedValue([DATASET_GUARDADO]);
+    vi.mocked(analisisDatosService.listarSeries).mockResolvedValue([DATASET_GUARDADO]);
     vi.mocked(analisisDatosService.abrirDataset).mockResolvedValue(abierto({}));
     vi.mocked(analisisDatosService.obtenerPropuestaDeLimpieza).mockResolvedValue({
       totalFilas: 10,
@@ -232,7 +308,7 @@ describe('AnalisisDatosPage', () => {
       resumen
     });
     render(<AnalisisDatosPage />, { wrapper: EnvoltorioQueryConRutas });
-    await userEvent.click(await screen.findByRole('button', { name: 'Abrir el original de encuesta.csv' }));
+    await userEvent.click(await screen.findByRole('button', { name: 'Abrir el original de encuesta.csv (carga 1)' }));
     await screen.findByTestId('version-abierta');
 
     await userEvent.click(screen.getByRole('tab', { name: 'Valores faltantes' }));
@@ -250,10 +326,10 @@ describe('AnalisisDatosPage', () => {
   });
 
   test('"Cerrar y elegir otro" vuelve a la pantalla de entrada', async () => {
-    vi.mocked(analisisDatosService.listarDatasets).mockResolvedValue([DATASET_GUARDADO]);
+    vi.mocked(analisisDatosService.listarSeries).mockResolvedValue([DATASET_GUARDADO]);
     vi.mocked(analisisDatosService.abrirDataset).mockResolvedValue(abierto({}));
     render(<AnalisisDatosPage />, { wrapper: EnvoltorioQueryConRutas });
-    await userEvent.click(await screen.findByRole('button', { name: 'Abrir el original de encuesta.csv' }));
+    await userEvent.click(await screen.findByRole('button', { name: 'Abrir el original de encuesta.csv (carga 1)' }));
     await screen.findByTestId('version-abierta');
 
     await userEvent.click(screen.getByRole('button', { name: 'Cerrar y elegir otro' }));

@@ -10,12 +10,15 @@
 //
 // `as any`: son campos privados a nivel de TypeScript, no en runtime.
 /* eslint-disable @typescript-eslint/no-explicit-any */
+import { SerieDeDatasetsRepositoryEnMemoria } from './SerieDeDatasetsRepositoryEnMemoria';
+
 export function aislarAnalisisDeDatosDeLaBase(container: any): void {
   const datasetGenericoRepository = {
     guardar: jest.fn().mockResolvedValue(undefined),
     guardarRegistros: jest.fn().mockResolvedValue(undefined),
     buscarPorId: jest.fn().mockResolvedValue(null),
-    listarRegistros: jest.fn().mockResolvedValue([])
+    listarRegistros: jest.fn().mockResolvedValue([]),
+    listarTodos: jest.fn().mockResolvedValue([])
   };
   const auditoriaRepository = {
     registrar: jest.fn().mockResolvedValue(undefined),
@@ -33,6 +36,8 @@ export function aislarAnalisisDeDatosDeLaBase(container: any): void {
   // Carga: AnalizarDatasetGenericoConAuditoria -> AnalizarDatasetGenerico.
   container.analizarDatasetGenericoUseCase.usecase.datasetGenericoRepository = datasetGenericoRepository;
   container.analizarDatasetGenericoUseCase.auditoriaRepository = auditoriaRepository;
+  // RF-22: la carga crea su serie y busca una sugerencia.
+  container.analizarDatasetGenericoUseCase.usecase.serieDeDatasetsRepository = new SerieDeDatasetsRepositoryEnMemoria();
 
   // Historial (RF-11): todos los análisis decorados llaman a este mismo objeto.
   container.registrarEnHistorialDeAnalisisUseCase.deSesion = jest.fn().mockResolvedValue(undefined);

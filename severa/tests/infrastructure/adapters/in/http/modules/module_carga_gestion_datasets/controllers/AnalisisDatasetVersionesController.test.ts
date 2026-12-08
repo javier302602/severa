@@ -1,13 +1,21 @@
 import request from 'supertest';
 import jwt from 'jsonwebtoken';
 import { DatasetGenericoNoEncontradoError } from '../../../../../../../../src/domain/errors/DatasetGenericoNoEncontradoError';
+import {
+  ConfirmacionDeBorradoIncorrectaError,
+  OperacionSobreCargaInvalidaError,
+  SerieDeDatasetsNoEncontradaError
+} from '../../../../../../../../src/domain/errors/SeriesDeDatasetsErrors';
 
 jest.mock('../../../../../../../../src/infrastructure/config/container', () => ({
   container: {
     listarDatasetsGenericosUseCase: { ejecutar: jest.fn() },
     listarVersionesDeDatasetUseCase: { ejecutar: jest.fn() },
     abrirDatasetGenericoUseCase: { ejecutar: jest.fn() },
-    exportarDatasetGenericoUseCase: { ejecutar: jest.fn() }
+    exportarDatasetGenericoUseCase: { ejecutar: jest.fn() },
+    listarSeriesDeDatasetsUseCase: { ejecutar: jest.fn() },
+    moverCargaDeSerieUseCase: { ejecutar: jest.fn() },
+    eliminarCargaDeDatasetUseCase: { ejecutar: jest.fn() }
   }
 }));
 
@@ -128,5 +136,70 @@ describe('POST /analisis-datos/:datasetId/abrir — RF-136 (recuperar una versi�
 
     expect(res.status).toBe(404);
     expect(abrir).not.toHaveBeenCalled();
+  });
+});
+
+// RF-22 (Paso 3, tanda b): series de cargas, mover y borrar.
+describe('series de cargas — RF-22', () => {
+  const series = container.listarSeriesDeDatasetsUseCase.ejecutar as jest.Mock;
+  const mover = container.moverCargaDeSerieUseCase.ejecutar as jest.Mock;
+  const eliminar = container.eliminarCargaDeDatasetUseCase.ejecutar as jest.Mock;
+  beforeEach(() => [series, mover, eliminar].forEach((mock) => mock.mockReset()));
+
+  test('GET /analisis-datos/series lista las series del analista del token', async () => {
+    series.mockResolvedValueOnce([{ serieId: 's1', nombre: 'ventas.csv', cargas: [] }]);
+
+    const res = await autenticada(request(app).get('/analisis-datos/series'));
+
+    expect(res.status).toBe(200);
+    expect(res.body).toEqual([{ serieId: 's1', nombre: 'ventas.csv', cargas: [] }]);
+    expect(series).toHaveBeenCalledWith('analista-A');
+  });
+
+  test('PUT .../serie mueve a una serie existente o a una nueva; un pedido ambiguo es 400 sin llamar al caso de uso', async () => {
+    mover.mockResolvedValue({ huboCambio: true });
+
+    expect((await autenticada(request(app).put('/analisis-datos/carga-1/serie').send({ serieId: 's2' }))).status).toBe(200);
+    expect(mover).toHaveBeenLastCalledWith('analista-A', 'carga-1', { serieId: 's2' });
+    expect((await autenticada(request(app).put('/analisis-datos/carga-1/serie').send({ nuevaSerie: 'Encuesta' }))).status).toBe(200);
+    expect(mover).toHaveBeenLastCalledWith('analista-A', 'carga-1', { nuevaSerie: 'Encuesta' });
+
+    mover.mockClear();
+    for (const cuerpo of [{}, { serieId: 's2', nuevaSerie: 'x' }, { serieId: 3 }, { serieId: '' }]) {
+      expect((await autenticada(request(app).put('/analisis-datos/carga-1/serie').send(cuerpo))).status).toBe(400);
+    }
+    expect(mover).not.toHaveBeenCalled();
+  });
+
+  test('PUT .../serie: serie o carga ajena o inexistente, 404; versión procesada, 400', async () => {
+    mover.mockRejectedValueOnce(new SerieDeDatasetsNoEncontradaError());
+    expect((await autenticada(request(app).put('/analisis-datos/carga-1/serie').send({ serieId: 'ajena' }))).status).toBe(404);
+    mover.mockRejectedValueOnce(new DatasetGenericoNoEncontradoError());
+    expect((await autenticada(request(app).put('/analisis-datos/ajena/serie').send({ serieId: 's1' }))).status).toBe(404);
+    mover.mockRejectedValueOnce(new OperacionSobreCargaInvalidaError('mové la carga original'));
+    const res = await autenticada(request(app).put('/analisis-datos/v1/serie').send({ serieId: 's1' }));
+    expect(res.status).toBe(400);
+    expect(res.body.error).toBe('mové la carga original');
+  });
+
+  test('DELETE /analisis-datos/:datasetId exige la confirmación; si no coincide, 400 con el mensaje', async () => {
+    eliminar.mockResolvedValueOnce({ datasetId: 'carga-1', nombreArchivo: 'ventas.csv' });
+    expect((await autenticada(request(app).delete('/analisis-datos/carga-1').send({ confirmacion: 'ventas.csv' }))).status).toBe(200);
+    expect(eliminar).toHaveBeenCalledWith('analista-A', 'carga-1', 'ventas.csv');
+
+    eliminar.mockClear();
+    expect((await autenticada(request(app).delete('/analisis-datos/carga-1'))).status).toBe(400);
+    expect(eliminar).not.toHaveBeenCalled();
+
+    eliminar.mockRejectedValueOnce(new ConfirmacionDeBorradoIncorrectaError('ventas.csv'));
+    const res = await autenticada(request(app).delete('/analisis-datos/carga-1').send({ confirmacion: 'ventas' }));
+    expect(res.status).toBe(400);
+    expect(res.body.error).toContain('«ventas.csv»');
+  });
+
+  test('DELETE: ajena o inexistente, 404; sin autenticar, 401', async () => {
+    eliminar.mockRejectedValueOnce(new DatasetGenericoNoEncontradoError());
+    expect((await autenticada(request(app).delete('/analisis-datos/ajena').send({ confirmacion: 'x' }))).status).toBe(404);
+    expect((await conHttps(request(app).delete('/analisis-datos/carga-1').send({ confirmacion: 'x' }))).status).toBe(401);
   });
 });

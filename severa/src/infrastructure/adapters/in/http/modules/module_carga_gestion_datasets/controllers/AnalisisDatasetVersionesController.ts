@@ -41,3 +41,50 @@ analisisDatasetVersionesRouter.post('/analisis-datos/:datasetId/abrir', async (r
     responderErrorDeAnalisisDeDatos(res, error);
   }
 });
+
+// RF-22 (M-03): las cargas sucesivas de cada dataset, agrupadas en series y
+// con sus diferencias. "Restaurar" una carga anterior es abrirla con la ruta
+// de arriba: no se copia ni se borra nada. Dos segmentos, como /datasets.
+analisisDatasetVersionesRouter.get('/analisis-datos/series', async (req, res) => {
+  try {
+    res.json(await container.listarSeriesDeDatasetsUseCase.ejecutar(req.analistaAutenticado!.id));
+  } catch (error) {
+    responderErrorDeAnalisisDeDatos(res, error);
+  }
+});
+
+// Mover una carga (un original) a otra serie: { serieId } o { nuevaSerie }.
+// Confirmar la sugerencia que se hace al cargar es esta misma ruta.
+analisisDatasetVersionesRouter.put('/analisis-datos/:datasetId/serie', async (req, res) => {
+  const { serieId, nuevaSerie } = (req.body ?? {}) as { serieId?: unknown; nuevaSerie?: unknown };
+  const destino =
+    typeof serieId === 'string' && serieId.length > 0 && nuevaSerie === undefined
+      ? { serieId }
+      : typeof nuevaSerie === 'string' && serieId === undefined
+        ? { nuevaSerie }
+        : null;
+  if (!destino) {
+    res.status(400).json({ error: 'Indicá la serie de destino (serieId) o el nombre de una serie nueva (nuevaSerie), uno de los dos.' });
+    return;
+  }
+  try {
+    res.json(await container.moverCargaDeSerieUseCase.ejecutar(req.analistaAutenticado!.id, req.params.datasetId, destino));
+  } catch (error) {
+    responderErrorDeAnalisisDeDatos(res, error);
+  }
+});
+
+// Borrar una carga con todo su árbol de limpieza. `confirmacion` debe ser el
+// nombre exacto del archivo; si no coincide no se borra nada (400).
+analisisDatasetVersionesRouter.delete('/analisis-datos/:datasetId', async (req, res) => {
+  const { confirmacion } = (req.body ?? {}) as { confirmacion?: unknown };
+  if (typeof confirmacion !== 'string') {
+    res.status(400).json({ error: 'Para borrar la carga escribí el nombre del archivo (confirmacion).' });
+    return;
+  }
+  try {
+    res.json(await container.eliminarCargaDeDatasetUseCase.ejecutar(req.analistaAutenticado!.id, req.params.datasetId, confirmacion));
+  } catch (error) {
+    responderErrorDeAnalisisDeDatos(res, error);
+  }
+});

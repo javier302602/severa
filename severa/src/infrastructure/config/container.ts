@@ -8,6 +8,12 @@ import { PostgresNotificacionRepository } from '../adapters/out/persistencia/rep
 import { PostgresTokenRecuperacionRepository } from '../adapters/out/persistencia/repositorios/PostgresTokenRecuperacionRepository';
 import { PostgresHistorialAnalisisRepository } from '../adapters/out/persistencia/repositorios/PostgresHistorialAnalisisRepository';
 import { PostgresDatasetGenericoRepository } from '../adapters/out/persistencia/repositorios/PostgresDatasetGenericoRepository';
+import { PostgresSerieDeDatasetsRepository } from '../adapters/out/persistencia/repositorios/PostgresSerieDeDatasetsRepository';
+import { EliminarCargaDeDataset, ListarSeriesDeDatasets, MoverCargaDeSerie } from '../../application/usecases/module_carga_gestion_datasets/SeriesDeDatasets';
+import {
+  EliminarCargaDeDatasetConAuditoria,
+  MoverCargaDeSerieConAuditoria
+} from '../../application/usecases/module_seguridad_auditoria/decoradores/SeriesDeDatasetsConAuditoria';
 import { ConsolaEnviadorDeCorreo } from '../adapters/out/notificaciones/ConsolaEnviadorDeCorreo';
 import { BcryptHasher } from '../adapters/out/seguridad/BcryptHasher';
 import { RegistrarAnalista } from '../../application/usecases/module_gestion_usuarios/RegistrarAnalista';
@@ -151,6 +157,7 @@ const notificacionRepository = new PostgresNotificacionRepository(pool);
 const tokenRecuperacionRepository = new PostgresTokenRecuperacionRepository(pool);
 const historialAnalisisRepository = new PostgresHistorialAnalisisRepository(pool);
 const datasetGenericoRepository = new PostgresDatasetGenericoRepository(pool);
+const serieDeDatasetsRepository = new PostgresSerieDeDatasetsRepository(pool);
 const plantillaDeAnalisisRepository = new PostgresPlantillaDeAnalisisRepository(pool);
 const escalaDeClasificacionRepository = new PostgresEscalaDeClasificacionRepository(pool);
 // RF-24 / RF-90: el catálogo agrupado por nivel de riesgo en .xlsx.
@@ -443,7 +450,7 @@ export const container = {
   // — decorado con auditoría (RNF-49) e historial (RF-11), sin notificación
   // (ver el decorador).
   analizarDatasetGenericoUseCase: new AnalizarDatasetGenericoConAuditoria(
-    new AnalizarDatasetGenerico(new LectorDatasetGenerico(), sesionAnalisisStore, datasetGenericoRepository),
+    new AnalizarDatasetGenerico(new LectorDatasetGenerico(), sesionAnalisisStore, datasetGenericoRepository, serieDeDatasetsRepository),
     auditoriaRepository,
     historialDeAnalisis
   ),
@@ -479,6 +486,18 @@ export const container = {
   listarDatasetsGenericosUseCase: new ListarDatasetsGenericos(datasetGenericoRepository),
   listarVersionesDeDatasetUseCase: new ListarVersionesDeDataset(datasetGenericoRepository),
   abrirDatasetGenericoUseCase: new AbrirDatasetGenerico(datasetGenericoRepository, sesionAnalisisStore),
+  // RF-22 (M-03): series de cargas de un mismo dataset. "Restaurar" una
+  // carga anterior es abrirla (abrirDatasetGenericoUseCase). Mover y borrar
+  // quedan en la auditoría (RF-138).
+  listarSeriesDeDatasetsUseCase: new ListarSeriesDeDatasets(datasetGenericoRepository, serieDeDatasetsRepository),
+  moverCargaDeSerieUseCase: new MoverCargaDeSerieConAuditoria(
+    new MoverCargaDeSerie(datasetGenericoRepository, serieDeDatasetsRepository),
+    auditoriaRepository
+  ),
+  eliminarCargaDeDatasetUseCase: new EliminarCargaDeDatasetConAuditoria(
+    new EliminarCargaDeDataset(datasetGenericoRepository, serieDeDatasetsRepository),
+    auditoriaRepository
+  ),
   // RF-139 (M-09, pieza habilitadora): auditado como la corrección de tipo y
   // la variable objetivo — las tres cambian cómo se interpreta el dataset, y
   // las tres puede aplicarlas una plantilla de análisis (RF-12).

@@ -106,14 +106,13 @@ analisisDatasetAnalizarRouter.post('/analisis-datos/analizar', manejarSubida, as
     // ampliación del endpoint existente, no una ruta nueva (el reporte
     // consolidado queda "generado automáticamente tras la carga", tal como
     // pide el RF, en vez de requerir una segunda llamada aparte).
-    const { diagnostico, perfilVariables, sesionId, datasetId, lectura } = await container.analizarDatasetGenericoUseCase.ejecutar(
-      req.file.path,
-      analistaId,
-      nombreArchivoOriginal
-    );
+    const { diagnostico, perfilVariables, sesionId, datasetId, lectura, serie, sugerenciaDeSerie } =
+      await container.analizarDatasetGenericoUseCase.ejecutar(req.file.path, analistaId, nombreArchivoOriginal);
     // `lectura`: cómo se leyó un CSV/TSV (codificación, separador, decimales)
     // y las columnas que quedaron como texto por ambiguas, para mostrarlo.
-    res.json({ ...diagnostico, perfilVariables, sesionId, datasetId, lectura });
+    // RF-22: `serie` es la serie propia de la carga y `sugerenciaDeSerie`, la
+    // serie existente que más se le parece, para que el analista confirme.
+    res.json({ ...diagnostico, perfilVariables, sesionId, datasetId, lectura, serie, sugerenciaDeSerie });
   } catch (error) {
     res.status(400).json({ error: error instanceof Error ? error.message : 'Error desconocido' });
   } finally {
