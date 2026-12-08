@@ -10,8 +10,8 @@ Backend nombra el caso de uso o servicio principal; test es el archivo de prueba
 |---|---|---|---|---|---|---|---|
 | RF-01 | Registro de Usuario Analista | Must | `RegistrarAnalista` | Registro | `RegistrarAnalista.test.ts` | cumple |  |
 | RF-02 | Inicio de Sesión | Must | `IniciarSesion` | Login | `IniciarSesion.test.ts` | cumple |  |
-| RF-03 | Recuperación de Contraseña | Must | `RecuperarContrasena` | — | `RecuperarContrasena.test.ts` | parcial | Backend y correo listos; no hay pantalla para pedir el enlace ni para restablecer. |
-| RF-04 | Asignación de Rol | Must | `AsignarRol` | — | `AsignarRol.test.ts` | parcial | PATCH /analistas/:id/rol sin pantalla de administración de usuarios. |
+| RF-03 | Recuperación de Contraseña | Must | `RecuperarContrasena` | Login (¿Olvidaste tu contraseña?) / Recuperar y Restablecer contraseña | `RecuperarContrasena.test.ts` | cumple |  |
+| RF-04 | Asignación de Rol | Must | `AsignarRol` | Usuarios (solo administradores) | `AsignarRol.test.ts` | cumple | Lista con búsqueda y fecha de alta (migración 023); nadie se quita su propio rol; nunca sin administrador. |
 | RF-05 | Cierre de Sesión | Should | `AutenticacionMiddleware` | Header (Cerrar sesión) | `AutenticacionMiddleware.test.ts` | cumple |  |
 | RF-06 | Bloqueo por Intentos Fallidos | Must | `IniciarSesion` | Login | `IniciarSesion.test.ts` | cumple |  |
 | RF-07 | Verificación de Correo Institucional | Should | `RegistrarAnalista` | Registro | `RegistrarAnalista.test.ts` | cumple |  |
@@ -22,7 +22,7 @@ Backend nombra el caso de uso o servicio principal; test es el archivo de prueba
 | RF-12 | Guardado de Plantillas de Análisis | Could | `GuardarPlantillaDeAnalisis` | Análisis de Datos › Plantillas | `PlantillasDeAnalisis.test.ts` | cumple |  |
 | RF-13 | Preferencias de Visualización | Could | — | Header (tema) | — | cumple | Preferencia de tema guardada en el navegador. |
 | RF-14 | Exportación del Historial Personal | Could | `ExportarHistorialAnalisis` | Historial | `HistorialAnalisis.test.ts` | cumple |  |
-| RF-15 | Eliminación de Cuenta | Should | `EliminarCuenta` | — | `EliminarCuenta.test.ts` | parcial | DELETE /analistas/me sin botón en Perfil. |
+| RF-15 | Eliminación de Cuenta | Should | `EliminarCuenta` | Perfil › Eliminar mi cuenta | `EliminarCuenta.test.ts` | cumple | El único administrador no puede darse de baja. |
 | RF-16 | Notificación de Cambios de Perfil | Should | `EditarPerfilConAuditoriaYNotificacion` | Notificaciones | `EditarPerfilConAuditoriaYNotificacion.test.ts` | cumple |  |
 | RF-17 | Importación de Datasets | Must | `ImportarDataset` | Importar dataset | `ImportarDataset.test.ts` | cumple |  |
 | RF-18 | Validación de Estructura del Archivo | Must | `LectorExcelDataset` | Importar dataset | `LectorExcelDataset.test.ts` | cumple |  |
@@ -105,7 +105,7 @@ Backend nombra el caso de uso o servicio principal; test es el archivo de prueba
 | RF-95 | Auditoría de Generación de Informes | Should | `GenerarInformeConAuditoria` | Auditoría | `GenerarInformeConAuditoria.test.ts` | cumple |  |
 | RF-96 | Respaldo Automático de la Base de Datos | Must | — | — | — | cumple | scripts/backup.sh y workflow backup.yml; no requiere pantalla. |
 | RF-97 | Verificación de Integridad de Datos Importados | Must | `LectorExcelDataset` | Importar dataset | `LectorExcelDataset.test.ts` | cumple |  |
-| RF-98 | Cumplimiento de Protección de Datos Personales | Must | `EliminarCuenta` | Perfil | `EliminarCuenta.test.ts` | parcial | Ley 29733: falta poder cancelar la cuenta desde la interfaz (RF-15). |
+| RF-98 | Cumplimiento de Protección de Datos Personales | Must | `EliminarCuenta` | Perfil › Eliminar mi cuenta | `EliminarCuenta.test.ts` | cumple | Cancelación (Ley 29733) desde la interfaz. |
 | RF-99 | Notificación de Registro Crítico Nuevo | Must | `ConfigurarUmbralCritico` | Perfil › Alerta de vulnerabilidad crítica nueva | `ConfigurarUmbralCritico.test.ts` | cumple |  |
 | RF-100 | Notificación de Vencimiento de Plazo | Must | `NotificarPlazosProximosAVencer` | Notificaciones | `NotificarPlazosProximosAVencer.test.ts` | cumple |  |
 | RF-101 | Notificación de Informe Generado | Should | `GenerarInformeConAuditoria` | Notificaciones | `GenerarInformeConAuditoria.test.ts` | cumple |  |
@@ -148,4 +148,4 @@ Backend nombra el caso de uso o servicio principal; test es el archivo de prueba
 | RF-138 | Bitácora de Auditoría de Operaciones sobre Datasets | Must | `ConsultarBitacoraDeDataset` | Análisis de Datos › Versiones | `LimpiezaDeDataset.test.ts` | cumple |  |
 | RF-139 | Configuración del Criterio de Clasificación y Priorización | Must | `ConfigurarCriterioDeClasificacion` | Perfil › Escala (solo catálogo) | `ConfigurarCriterioDeClasificacion.test.ts` | parcial | Genérico: el criterio se guarda pero nada lo usa y no tiene pantalla. |
 
-**Resumen:** 123 cumplen, 5 parciales, 2 no (ambos Could), 9 bloqueados.
+**Resumen:** 127 cumplen, 1 parciales, 2 no (ambos Could), 9 bloqueados.

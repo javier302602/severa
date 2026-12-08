@@ -10,6 +10,7 @@ import { mensajeDeError } from '../../utils/mensajeDeError';
 import { RUTAS } from '../../routes/paths';
 import { EscalaDeClasificacionSeccion } from './EscalaDeClasificacionSeccion';
 import { UmbralCriticoSeccion } from './UmbralCriticoSeccion';
+import { EliminarCuentaSeccion } from './EliminarCuentaSeccion';
 
 const ETIQUETA_ROL: Record<string, string> = {
   analista: 'Analista',
@@ -110,6 +111,9 @@ export function PerfilPage() {
 
       {/* RF-99 */}
       <UmbralCriticoSeccion />
+
+      {/* RF-15 / RF-98 */}
+      <EliminarCuentaSeccion />
 
       <p className="text-sm text-slate-600 dark:text-slate-400">
         Los análisis que hiciste, con su fecha y su dataset, están en tu{' '}

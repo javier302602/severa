@@ -32,6 +32,8 @@ import { conHistorialDeSesion, conHistorialDelCatalogo } from '../../application
 import { ExportadorDeTablaExcelJs } from '../adapters/out/exportacion/ExportadorDeTablaExcelJs';
 import { EliminarCuenta } from '../../application/usecases/module_gestion_usuarios/EliminarCuenta';
 import { AsignarRol } from '../../application/usecases/module_gestion_usuarios/AsignarRol';
+import { ListarAnalistas } from '../../application/usecases/module_gestion_usuarios/ListarAnalistas';
+import { PostgresDirectorioDeAnalistas } from '../adapters/out/persistencia/repositorios/PostgresDirectorioDeAnalistas';
 import { ConsultarVulnerabilidadPorCVE } from '../../application/usecases/module_priorizacion_clasificacion/ConsultarVulnerabilidadPorCVE';
 import { FiltrarPorRangoDeVariable } from '../../application/usecases/module_priorizacion_clasificacion/FiltrarPorRangoDeVariable';
 import { FiltrarPorCategoriaClasificacion } from '../../application/usecases/module_priorizacion_clasificacion/FiltrarPorCategoriaClasificacion';
@@ -298,6 +300,8 @@ export const container = {
   ),
   // RF-04/RNF-33: decorado con auditoría — queda registrado quién asignó qué
   // rol a quién y cuál era el rol anterior.
+  // RF-04: listado de cuentas para la pantalla de administración.
+  listarAnalistasUseCase: new ListarAnalistas(new PostgresDirectorioDeAnalistas(pool)),
   asignarRolUseCase: new AsignarRolConAuditoria(
     new AsignarRol(analistaRepository),
     analistaRepository,

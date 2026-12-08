@@ -38,6 +38,9 @@ interface OpcionesPeticion {
   esFormData?: boolean;
   query?: Record<string, string | number | undefined>;
   signal?: AbortSignal;
+  // RF-15: un 401 que responde a una contraseña de confirmación incorrecta,
+  // no a una sesión vencida: no cierra la sesión.
+  elDe401EsLaContrasena?: boolean;
 }
 
 function construirUrl(path: string, query?: Record<string, string | number | undefined>): string {
@@ -77,7 +80,7 @@ async function leerCuerpoDeRespuesta<T>(response: Response): Promise<T> {
 }
 
 async function peticion<T>(path: string, opciones: OpcionesPeticion = {}): Promise<T> {
-  const { method = 'GET', body, esFormData, query, signal } = opciones;
+  const { method = 'GET', body, esFormData, query, signal, elDe401EsLaContrasena } = opciones;
   const headers: Record<string, string> = {};
 
   const token = obtenerToken();
@@ -95,7 +98,7 @@ async function peticion<T>(path: string, opciones: OpcionesPeticion = {}): Promi
     signal
   });
 
-  if (response.status === 401) {
+  if (response.status === 401 && !elDe401EsLaContrasena) {
     alRecibirNoAutorizado();
     throw new HttpError(401, 'Sesión expirada o inválida');
   }
@@ -118,5 +121,6 @@ export const httpClient = {
   // body opcional (2026-07-20): "Eliminar seleccionadas" en notificaciones
   // manda un array de ids en el body de un DELETE — hasta ahora ningún DELETE
   // de la app lo necesitaba.
-  delete: <T,>(path: string, body?: unknown) => peticion<T>(path, { method: 'DELETE', body })
+  delete: <T,>(path: string, body?: unknown, opciones?: { elDe401EsLaContrasena?: boolean }) =>
+    peticion<T>(path, { method: 'DELETE', body, ...opciones })
 };

@@ -4,6 +4,7 @@ import { HasherDeContrasenas } from '../../../src/application/ports/out/segurida
 import { Analista } from '../../../src/domain/entities/Analista';
 import { Correo } from '../../../src/domain/shared/value-objects/Correo';
 import { CredencialesInvalidasError } from '../../../src/domain/errors/CredencialesInvalidasError';
+import { UltimoAdministradorError } from '../../../src/domain/errors/AdministradoresErrors';
 
 function repositorioFalso(analista: Analista | null): AnalistaRepository {
   return {
@@ -56,5 +57,27 @@ describe('EliminarCuenta', () => {
 
     await expect(usecase.ejecutar('no-existe', 'cualquiera')).rejects.toThrow('Analista no encontrado');
     expect(analistaRepository.eliminar).not.toHaveBeenCalled();
+  });
+  // RF-04 / RF-98: el sistema nunca se queda sin administrador.
+  test('el único administrador no puede eliminar su cuenta', async () => {
+    const admin = new Analista('a1', 'Admin', new Correo('admin@example.com'), 'hash-real', 'administrador');
+    const analistaRepository = repositorioFalso(admin);
+    jest.mocked(analistaRepository.listarTodos).mockResolvedValue([admin]);
+
+    await expect(new EliminarCuenta(analistaRepository, hasherFalso(true)).ejecutar('a1', 'ClaveCorrecta123')).rejects.toThrow(
+      UltimoAdministradorError
+    );
+    expect(analistaRepository.eliminar).not.toHaveBeenCalled();
+  });
+
+  test('un administrador puede eliminar su cuenta si queda otro', async () => {
+    const admin = new Analista('a1', 'Admin', new Correo('admin@example.com'), 'hash-real', 'administrador');
+    const otro = new Analista('a2', 'Otro', new Correo('otro@example.com'), 'h', 'administrador');
+    const analistaRepository = repositorioFalso(admin);
+    jest.mocked(analistaRepository.listarTodos).mockResolvedValue([admin, otro]);
+
+    await new EliminarCuenta(analistaRepository, hasherFalso(true)).ejecutar('a1', 'ClaveCorrecta123');
+
+    expect(analistaRepository.eliminar).toHaveBeenCalledWith('a1');
   });
 });

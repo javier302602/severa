@@ -3,6 +3,9 @@
 export const RUTAS = {
   login: '/login',
   registro: '/registro',
+  // RF-03: pedir el enlace y restablecer con el token del enlace.
+  recuperarContrasena: '/recuperar-contrasena',
+  restablecerContrasena: '/restablecer-contrasena',
   perfil: '/perfil',
   historial: '/historial',
   dataset: '/dataset',
@@ -17,6 +20,8 @@ export const RUTAS = {
   informes: '/informes',
   busqueda: '/busqueda',
   auditoria: '/auditoria',
+  // RF-04: solo administradores.
+  usuarios: '/administracion/usuarios',
   notificaciones: '/notificaciones',
   comoFunciona: '/como-funciona'
 } as const;

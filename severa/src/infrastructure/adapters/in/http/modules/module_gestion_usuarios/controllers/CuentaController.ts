@@ -2,6 +2,7 @@ import express from 'express';
 import { container } from '../../../../../../config/container';
 import { requiereRol } from '../../../middleware/RolMiddleware';
 import { CredencialesInvalidasError } from '../../../../../../../domain/errors/CredencialesInvalidasError';
+import { AutoDegradacionDeAdministradorError, UltimoAdministradorError } from '../../../../../../../domain/errors/AdministradoresErrors';
 
 // RF-14 (Vertical Slicing, sección IV/V del doc de arquitectura): extraído de
 // PerfilController.ts (module_perfil_analista) — EliminarCuentaUseCase
@@ -33,10 +34,23 @@ cuentaRouter.delete('/analistas/me', async (req, res) => {
       res.status(401).json({ error: 'Contraseña incorrecta' });
       return;
     }
+    // RF-04 / RF-98: no se elimina al único administrador.
+    if (error instanceof UltimoAdministradorError) {
+      res.status(409).json({ error: error.message });
+      return;
+    }
     throw error;
   }
 
   res.status(204).send();
+});
+
+// RF-04: listado de cuentas para la pantalla de administración, con búsqueda
+// por nombre o correo (?busqueda=). Solo administradores.
+cuentaRouter.get('/analistas', requiereRol('administrador'), async (req, res) => {
+  const busqueda = typeof req.query.busqueda === 'string' ? req.query.busqueda : undefined;
+  const analistas = await container.listarAnalistasUseCase.ejecutar(busqueda);
+  res.json(analistas.map((a) => ({ ...a, creadoEn: a.creadoEn ? a.creadoEn.toISOString() : null })));
 });
 
 // RF-04: solo un administrador puede cambiar el rol de otro analista. El id
@@ -46,7 +60,17 @@ cuentaRouter.delete('/analistas/me', async (req, res) => {
 cuentaRouter.patch('/analistas/:id/rol', requiereRol('administrador'), async (req, res) => {
   const { rol } = req.body;
   const asignadoPor = req.analistaAutenticado!.id;
-  const analista = await container.asignarRolUseCase.ejecutar({ analistaId: req.params.id, nuevoRol: rol }, asignadoPor);
+  let analista;
+  try {
+    analista = await container.asignarRolUseCase.ejecutar({ analistaId: req.params.id, nuevoRol: rol }, asignadoPor);
+  } catch (error) {
+    // RF-04: reglas de administradores; 409 con un mensaje para mostrar tal cual.
+    if (error instanceof UltimoAdministradorError || error instanceof AutoDegradacionDeAdministradorError) {
+      res.status(409).json({ error: error.message });
+      return;
+    }
+    throw error;
+  }
   res.json({ id: analista.id, nombre: analista.nombre, correo: analista.correo.valor, rol: analista.rol });
 });
 

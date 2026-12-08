@@ -5,6 +5,9 @@ import { ProtectedRoute } from './components/layout/ProtectedRoute';
 import { AppLayout } from './components/layout/AppLayout';
 import { LoginPage } from './pages/auth/LoginPage';
 import { RegistroPage } from './pages/auth/RegistroPage';
+import { RecuperarContrasenaPage } from './pages/auth/RecuperarContrasenaPage';
+import { RestablecerContrasenaPage } from './pages/auth/RestablecerContrasenaPage';
+import { UsuariosPage } from './pages/administracion/UsuariosPage';
 import { PerfilPage } from './pages/perfil/PerfilPage';
 import { HistorialPage } from './pages/perfil/HistorialPage';
 import { ImportarDatasetPage } from './pages/dataset/ImportarDatasetPage';
@@ -30,6 +33,8 @@ export default function App() {
         <Routes>
           <Route path={RUTAS.login} element={<LoginPage />} />
           <Route path={RUTAS.registro} element={<RegistroPage />} />
+          <Route path={RUTAS.recuperarContrasena} element={<RecuperarContrasenaPage />} />
+          <Route path={RUTAS.restablecerContrasena} element={<RestablecerContrasenaPage />} />
 
           <Route element={<ProtectedRoute />}>
             <Route element={<AppLayout />}>
@@ -48,6 +53,7 @@ export default function App() {
               <Route path={RUTAS.informes} element={<InformesPage />} />
               <Route path={RUTAS.busqueda} element={<BusquedaAvanzadaPage />} />
               <Route path={RUTAS.auditoria} element={<AuditoriaPage />} />
+              <Route path={RUTAS.usuarios} element={<UsuariosPage />} />
               <Route path={RUTAS.notificaciones} element={<NotificacionesPage />} />
               <Route path={RUTAS.comoFunciona} element={<ComoFuncionaPage />} />
             </Route>

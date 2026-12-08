@@ -30,7 +30,8 @@ jest.mock('../../../../../../../../src/infrastructure/config/container', () => {
   const analistasPorId = new Map<string, Analista>([
     ['analista-1', new Analista('analista-1', 'Ana', new Correo('ana@example.com'), 'hash', 'analista')],
     ['cuenta-a-eliminar', new Analista('cuenta-a-eliminar', 'Carla', new Correo('carla@example.com'), 'hash-real', 'analista')],
-    ['cuenta-clave-incorrecta', new Analista('cuenta-clave-incorrecta', 'Beto', new Correo('beto@example.com'), 'hash-real', 'analista')]
+    ['cuenta-clave-incorrecta', new Analista('cuenta-clave-incorrecta', 'Beto', new Correo('beto@example.com'), 'hash-real', 'analista')],
+    ['admin-unico', new Analista('admin-unico', 'Admin', new Correo('admin-unico@example.com'), 'hash-real', 'administrador')]
   ]);
 
   // RF-99: Map separado (analistaId -> umbral) en vez de agregar campos a
@@ -76,6 +77,13 @@ jest.mock('../../../../../../../../src/infrastructure/config/container', () => {
         analistaRepository,
         auditoriaRepository
       ),
+      listarAnalistasUseCase: {
+        ejecutar: jest.fn(async (busqueda?: string) =>
+          [{ id: 'a', nombre: 'Ana', correo: 'ana@example.com', rol: 'analista', creadoEn: new Date('2026-12-01T10:00:00Z') }].filter(
+            (a) => !busqueda || a.nombre.toLowerCase().includes(busqueda.toLowerCase())
+          )
+        )
+      },
       configurarUmbralCriticoUseCase: new ConfigurarUmbralCritico(analistaRepository, { obtener: jest.fn().mockResolvedValue(null), guardar: jest.fn(), eliminar: jest.fn() }),
       __auditoriaRepository: auditoriaRepository,
       __analistaRepository: analistaRepository
@@ -262,5 +270,44 @@ describe('GET y DELETE /analistas/me/umbral-critico — RF-99 (pantalla de Perfi
     expect(borrado.status).toBe(204);
     const despues = await conAnalista(conHttps(request(app).get('/analistas/me/umbral-critico')));
     expect(despues.body.umbralPropio).toBeNull();
+  });
+});
+
+// RF-04: pantalla de administración de usuarios.
+describe('GET /analistas y reglas de administradores — RF-04', () => {
+  test('un administrador lista las cuentas (con búsqueda) y la fecha de alta va en ISO', async () => {
+    const res = await conToken('administrador', 'admin-1')(conHttps(request(app).get('/analistas?busqueda=an')));
+
+    expect(res.status).toBe(200);
+    expect(res.body).toEqual([{ id: 'a', nombre: 'Ana', correo: 'ana@example.com', rol: 'analista', creadoEn: '2026-12-01T10:00:00.000Z' }]);
+    expect(container.listarAnalistasUseCase.ejecutar).toHaveBeenCalledWith('an');
+  });
+
+  test('un analista no puede listar las cuentas (403)', async () => {
+    const res = await conToken('analista', 'analista-1')(conHttps(request(app).get('/analistas')));
+
+    expect(res.status).toBe(403);
+  });
+
+  test('un administrador no puede quitarse su propio rol (409 con el mensaje)', async () => {
+    const res = await conToken('administrador', 'admin-unico')(
+      conHttps(request(app).patch('/analistas/admin-unico/rol')).send({ rol: 'analista' })
+    );
+
+    expect(res.status).toBe(409);
+    expect(res.body.error).toBe('No podés quitarte tu propio rol de administrador. Otro administrador tiene que hacerlo.');
+  });
+
+  test('el único administrador no puede eliminar su cuenta (409)', async () => {
+    const repo = container.__analistaRepository;
+    jest.mocked(repo.listarTodos).mockResolvedValueOnce([await repo.buscarPorId('admin-unico')]);
+
+    const res = await conToken('administrador', 'admin-unico')(
+      conHttps(request(app).delete('/analistas/me')).send({ contrasena: 'ClaveCorrecta123' })
+    );
+
+    expect(res.status).toBe(409);
+    expect(res.body.error).toMatch(/sos el único administrador/);
+    expect(await repo.buscarPorId('admin-unico')).not.toBeNull();
   });
 });

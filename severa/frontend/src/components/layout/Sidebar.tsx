@@ -28,6 +28,7 @@ const ITEMS_NAVEGACION: ItemNavegacion[] = [
   { etiqueta: 'Búsqueda avanzada', ruta: RUTAS.busqueda },
   { etiqueta: 'Historial', ruta: RUTAS.historial },
   { etiqueta: 'Auditoría', ruta: RUTAS.auditoria, soloAdministrador: true },
+  { etiqueta: 'Usuarios', ruta: RUTAS.usuarios, soloAdministrador: true },
   { etiqueta: 'Notificaciones', ruta: RUTAS.notificaciones },
   { etiqueta: 'Cómo funciona SIADE', ruta: RUTAS.comoFunciona }
 ];

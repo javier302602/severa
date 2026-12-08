@@ -22,7 +22,7 @@ export class AsignarRolConAuditoria {
     const analistaAntes = await this.analistaRepository.buscarPorId(input.analistaId);
     const rolAnterior = analistaAntes?.rol ?? 'desconocido';
 
-    const analista = await this.usecase.ejecutar(input);
+    const analista = await this.usecase.ejecutar({ ...input, asignadoPor });
 
     await this.auditoriaRepository.registrar({
       usuario: asignadoPor,

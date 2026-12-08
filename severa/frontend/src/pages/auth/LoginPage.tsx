@@ -91,6 +91,12 @@ export function LoginPage() {
             className="campo-formulario mt-1 w-full"
           />
           {errors.contrasena && <p className="mt-1 text-sm text-red-600 dark:text-red-400">{errors.contrasena.message}</p>}
+          {/* RF-03 */}
+          <p className="mt-1 text-right text-sm">
+            <Link to={RUTAS.recuperarContrasena} className="text-slate-600 underline dark:text-slate-400">
+              ¿Olvidaste tu contraseña?
+            </Link>
+          </p>
         </div>
 
         <button

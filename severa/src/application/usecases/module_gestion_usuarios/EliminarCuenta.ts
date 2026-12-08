@@ -2,6 +2,8 @@ import { AnalistaRepository } from '../../ports/out/persistencia/repositorios/An
 import { HasherDeContrasenas } from '../../ports/out/seguridad/HasherDeContrasenas';
 import { EliminarCuentaUseCase } from '../../ports/in/module_gestion_usuarios/EliminarCuentaUseCase';
 import { CredencialesInvalidasError } from '../../../domain/errors/CredencialesInvalidasError';
+import { UltimoAdministradorError } from '../../../domain/errors/AdministradoresErrors';
+import { contarAdministradores } from './administradores';
 
 // RF-15: eliminación definitiva de la propia cuenta, previa confirmación con
 // la contraseña actual (mismo criterio de la mayoría de sistemas para
@@ -26,6 +28,11 @@ export class EliminarCuenta implements EliminarCuentaUseCase {
     const valido = await this.hasher.comparar(contrasena, analista.contrasenaHash);
     if (!valido) {
       throw new CredencialesInvalidasError();
+    }
+
+    // RF-04 / RF-98: el sistema nunca se queda sin administrador.
+    if (analista.rol === 'administrador' && (await contarAdministradores(this.analistaRepository)) <= 1) {
+      throw new UltimoAdministradorError('eliminar-cuenta');
     }
 
     await this.analistaRepository.eliminar(id);

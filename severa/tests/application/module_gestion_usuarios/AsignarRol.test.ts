@@ -3,6 +3,7 @@ import { AnalistaRepository } from '../../../src/application/ports/out/persisten
 import { Analista } from '../../../src/domain/entities/Analista';
 import { Correo } from '../../../src/domain/shared/value-objects/Correo';
 import { RolInvalidoError } from '../../../src/domain/errors/RolInvalidoError';
+import { AutoDegradacionDeAdministradorError, UltimoAdministradorError } from '../../../src/domain/errors/AdministradoresErrors';
 
 function repositorioFalso(analistaExistente: Analista | null): AnalistaRepository {
   return {
@@ -49,5 +50,41 @@ describe('AsignarRol', () => {
     );
 
     expect(repository.guardar).not.toHaveBeenCalled();
+  });
+  // RF-04 (decisión de Angel): nunca sin administrador; nadie se quita su propio rol.
+  describe('reglas de administradores', () => {
+    const admin = (id: string) => new Analista(id, `Admin ${id}`, new Correo(`${id}@example.com`), 'hash', 'administrador');
+
+    test('un administrador no puede quitarse su propio rol, aunque haya otros', async () => {
+      const yo = admin('a1');
+      const repository = repositorioFalso(yo);
+      jest.mocked(repository.listarTodos).mockResolvedValue([yo, admin('a2')]);
+
+      await expect(new AsignarRol(repository).ejecutar({ analistaId: 'a1', nuevoRol: 'analista', asignadoPor: 'a1' })).rejects.toThrow(
+        AutoDegradacionDeAdministradorError
+      );
+      expect(repository.guardar).not.toHaveBeenCalled();
+    });
+
+    test('no se le quita el rol al único administrador', async () => {
+      const unico = admin('a1');
+      const repository = repositorioFalso(unico);
+      jest.mocked(repository.listarTodos).mockResolvedValue([unico, new Analista('x', 'X', new Correo('x@example.com'), 'h', 'analista')]);
+
+      await expect(new AsignarRol(repository).ejecutar({ analistaId: 'a1', nuevoRol: 'analista', asignadoPor: 'otro' })).rejects.toThrow(
+        UltimoAdministradorError
+      );
+      expect(repository.guardar).not.toHaveBeenCalled();
+    });
+
+    test('con otro administrador, se le puede quitar el rol a un administrador', async () => {
+      const objetivo = admin('a2');
+      const repository = repositorioFalso(objetivo);
+      jest.mocked(repository.listarTodos).mockResolvedValue([admin('a1'), objetivo]);
+
+      const resultado = await new AsignarRol(repository).ejecutar({ analistaId: 'a2', nuevoRol: 'analista', asignadoPor: 'a1' });
+
+      expect(resultado.rol).toBe('analista');
+    });
   });
 });
