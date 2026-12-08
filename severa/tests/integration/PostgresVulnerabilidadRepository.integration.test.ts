@@ -6,6 +6,7 @@ import { CvssScore } from '../../src/domain/shared/value-objects/CvssScore';
 import { TipoAccesoValue } from '../../src/domain/shared/value-objects/TipoAcceso';
 import { FiltroVulnerabilidad } from '../../src/domain/shared/value-objects/FiltroVulnerabilidad';
 import { EscalaDeClasificacion } from '../../src/domain/shared/value-objects/EscalaDeClasificacion';
+import { ImportarDataset } from '../../src/application/usecases/module_carga_gestion_datasets/ImportarDataset';
 
 // Test de integración REAL: pega contra un Postgres de verdad (mismo
 // DATABASE_URL que usa la app — requiere `docker compose up -d postgres` o
@@ -214,6 +215,43 @@ describe('PostgresVulnerabilidadRepository — integración real (Sprint 16 + mi
 
       const recuperada = await repository.buscarPorCve(cve, ANALISTA_DE_PRUEBA);
       expect(recuperada?.cvssScore.valor).toBe(8.0);
+    });
+
+    // Paso 3 (RF-22), arreglo previo: el estado y la fecha de remediación son
+    // del analista, no del archivo. Antes una reimportación los volvía a
+    // "Pendiente" y null.
+    test('reimportar un CVE ya remediado (ImportarDataset → guardarLote) actualiza los datos del archivo y conserva el estado y la fecha de remediación', async () => {
+      const cve = CVES_DE_LOTE[2];
+      const importar = new ImportarDataset(repository);
+      const fila = (cvss: number, software: string) => ({
+        vulnerabilidad: new Vulnerabilidad('902', new IdentificadorCVE(cve), new CvssScore(cvss), software, new TipoAccesoValue('No'), 30, software, 'XSS'),
+        fuente: 'reimportacion.csv'
+      });
+      const remediadaEl = new Date('2026-11-20T15:00:00Z');
+
+      await importar.ejecutar({ importables: [fila(5.0, 'Primera')], rechazadas: [] }, ANALISTA_DE_PRUEBA);
+      await repository.actualizarEstado(cve, 'Remediada', ANALISTA_DE_PRUEBA, remediadaEl);
+      await importar.ejecutar({ importables: [fila(9.1, 'Segunda')], rechazadas: [] }, ANALISTA_DE_PRUEBA);
+
+      const recuperada = await repository.buscarPorCve(cve, ANALISTA_DE_PRUEBA);
+      expect(recuperada?.cvssScore.valor).toBe(9.1);
+      expect(recuperada?.software).toBe('Segunda');
+      expect(recuperada?.estadoRemediacion.valor).toBe('Remediada');
+      expect(recuperada?.fechaRemediacion?.toISOString()).toBe(remediadaEl.toISOString());
+    });
+
+    test('guardar() sobre un CVE en proceso tampoco pisa el estado; un CVE nuevo entra con el estado de la entidad (Pendiente)', async () => {
+      const [existente, nuevo] = [CVES_DE_LOTE[0], CVES_DE_LOTE[1]];
+      const vulnerabilidad = (c: string) =>
+        new Vulnerabilidad('903', new IdentificadorCVE(c), new CvssScore(6.0), 'Software', new TipoAccesoValue('No')).asignarAnalista(ANALISTA_DE_PRUEBA);
+
+      await repository.guardar(vulnerabilidad(existente));
+      await repository.actualizarEstado(existente, 'EnProceso', ANALISTA_DE_PRUEBA);
+      await repository.guardar(vulnerabilidad(existente));
+      await repository.guardarLote([vulnerabilidad(nuevo)]);
+
+      expect((await repository.buscarPorCve(existente, ANALISTA_DE_PRUEBA))?.estadoRemediacion.valor).toBe('EnProceso');
+      expect((await repository.buscarPorCve(nuevo, ANALISTA_DE_PRUEBA))?.estadoRemediacion.valor).toBe('Pendiente');
     });
 
     test('un lote vacío no hace ninguna consulta ni rompe', async () => {

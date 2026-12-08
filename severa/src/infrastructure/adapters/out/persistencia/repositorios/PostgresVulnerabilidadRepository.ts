@@ -35,6 +35,11 @@ export class PostgresVulnerabilidadRepository implements VulnerabilidadRepositor
   // compuesta), así que el conflicto también debe ser compuesto — de lo
   // contrario, dos analistas distintos importando el mismo CVE real
   // chocarían contra una restricción que ya no existe en esos términos.
+  //
+  // Estado y fecha de remediación (Paso 3, RF-22): el INSERT de un CVE nuevo
+  // los toma de la entidad, pero el DO UPDATE no los toca. Son decisiones del
+  // analista (actualizarEstado), no datos del archivo: antes, volver a
+  // importar un CVE ya remediado lo dejaba otra vez "Pendiente" y sin fecha.
   async guardar(vulnerabilidad: Vulnerabilidad): Promise<void> {
     await this.pool.query(
       `INSERT INTO vulnerabilidades (cve, software, cvss_score, tipo_vulnerabilidad, acceso_remoto, dias_para_parche, estado_remediacion, fecha_remediacion, analista_id)
@@ -44,9 +49,7 @@ export class PostgresVulnerabilidadRepository implements VulnerabilidadRepositor
          cvss_score = EXCLUDED.cvss_score,
          tipo_vulnerabilidad = EXCLUDED.tipo_vulnerabilidad,
          acceso_remoto = EXCLUDED.acceso_remoto,
-         dias_para_parche = EXCLUDED.dias_para_parche,
-         estado_remediacion = EXCLUDED.estado_remediacion,
-         fecha_remediacion = EXCLUDED.fecha_remediacion`,
+         dias_para_parche = EXCLUDED.dias_para_parche`,
       [
         vulnerabilidad.cve.valor,
         vulnerabilidad.descripcion,
@@ -116,9 +119,7 @@ export class PostgresVulnerabilidadRepository implements VulnerabilidadRepositor
          cvss_score = EXCLUDED.cvss_score,
          tipo_vulnerabilidad = EXCLUDED.tipo_vulnerabilidad,
          acceso_remoto = EXCLUDED.acceso_remoto,
-         dias_para_parche = EXCLUDED.dias_para_parche,
-         estado_remediacion = EXCLUDED.estado_remediacion,
-         fecha_remediacion = EXCLUDED.fecha_remediacion`,
+         dias_para_parche = EXCLUDED.dias_para_parche`,
       valores
     );
   }

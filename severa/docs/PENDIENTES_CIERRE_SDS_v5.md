@@ -5,14 +5,6 @@ detectó y todavía no se resolvió; cada entrada dice en qué paso del plan se
 atiende. Al cerrar una, se borra de este archivo y el commit que la resuelve
 lo dice.
 
-## Paso 2 — Escala de clasificación (cerrado; queda una confirmación)
-
-- **Tope de los plazos: 3650 días (diez años).** El pedido era "enteros
-  positivos"; se agregó un tope para que un error de tipeo no quede guardado
-  y para que el valor entre siempre en el INTEGER de la base. Está en
-  `PlazosDeRemediacion` (dominio), en el CHECK de la migración 020 y en la
-  validación de Perfil.
-
 ## Paso 4 — Trazabilidad (RF que existen en el backend pero no en la interfaz)
 
 - **RF-139 / RF-69 / RF-70 en el camino genérico.** El criterio de

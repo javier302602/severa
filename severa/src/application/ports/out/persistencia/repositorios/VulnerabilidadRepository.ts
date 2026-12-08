@@ -32,6 +32,9 @@ export interface Paginacion {
 // excepción es guardar(): no recibe analistaId aparte, usa el que ya trae
 // la entidad (ver Vulnerabilidad.asignarAnalista()).
 export interface VulnerabilidadRepository {
+  // Upsert por (analista_id, cve). Sobre un CVE que ya existe actualiza los
+  // datos que trae el archivo y NO el estado ni la fecha de remediación: esos
+  // los decide el analista (actualizarEstado) y una reimportación no los pisa.
   guardar(vulnerabilidad: Vulnerabilidad): Promise<void>;
   // Inserción real por lotes (2026-07-17, importación de datasets grandes):
   // UN solo INSERT multi-VALUES por lote, no N llamadas a guardar() — a
