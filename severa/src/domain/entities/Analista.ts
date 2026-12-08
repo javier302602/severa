@@ -33,7 +33,7 @@ export class Analista {
     this.intentosFallidos = 0;
   }
 
-  // RF-06: bloqueo temporal por 15 minutos, no indefinido (ver SDS_SEVERA.txt línea 1831).
+  // RF-06: bloqueo temporal por 15 minutos, no indefinido (ver SDS_SEVERA.txt, RF-06).
   // Se recalcula contra la hora actual en cada intento en vez de depender de un job
   // externo, para no requerir infraestructura de scheduling adicional.
   bloqueoExpirado(ahora: Date = new Date()): boolean {
