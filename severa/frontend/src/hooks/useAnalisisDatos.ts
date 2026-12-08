@@ -1,10 +1,11 @@
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   analisisDatosService,
   type DecisionDeTratamiento,
   type DestinoDeCarga,
   type OpcionesDeCalidad,
-  type TipoColumnaDetallado
+  type TipoColumnaDetallado,
+  type UmbralDeClasificacion
 } from '../api/analisisDatosService';
 import type { OpcionesDescargaDeInforme } from '../api/formatosDeInforme';
 
@@ -270,5 +271,27 @@ export function useCalidadDataset(sesionId: string, opciones: OpcionesDeCalidad)
   return useQuery({
     queryKey: ['analisis-datos', sesionId, 'calidad', opciones],
     queryFn: () => analisisDatosService.obtenerCalidad(sesionId, opciones)
+  });
+}
+
+// RF-139 + RF-69/70 (camino genérico). El desempate no se guarda: es parte de
+// la consulta.
+export function useClasificacionDataset(datasetId: string, desempate: string | null) {
+  return useQuery({
+    queryKey: ['analisis-datos-guardados', datasetId, 'clasificacion', desempate],
+    queryFn: () => analisisDatosService.obtenerClasificacion(datasetId, desempate),
+    placeholderData: keepPreviousData
+  });
+}
+
+export function useGuardarEscalaDeClasificacion(datasetId: string) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({ columna, umbrales }: { columna: string; umbrales: UmbralDeClasificacion[] }) =>
+      analisisDatosService.guardarEscalaDeClasificacion(datasetId, columna, umbrales),
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: ['analisis-datos-guardados', datasetId, 'clasificacion'] });
+      void queryClient.invalidateQueries({ queryKey: CLAVE_BITACORAS });
+    }
   });
 }

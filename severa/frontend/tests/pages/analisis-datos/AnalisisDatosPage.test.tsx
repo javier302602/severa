@@ -106,6 +106,7 @@ describe('AnalisisDatosPage', () => {
       'Valores atípicos',
       'Calidad',
       'Serie de tiempo',
+      'Clasificación',
       'Variable objetivo',
       'Valores faltantes',
       'Versiones y bitácora',
@@ -241,6 +242,7 @@ describe('AnalisisDatosPage', () => {
     expect(pestanas).not.toContain('Valores faltantes');
     expect(pestanas).not.toContain('Versiones y bitácora');
     expect(pestanas).not.toContain('Plantillas');
+    expect(pestanas).not.toContain('Clasificación');
     expect(screen.queryByLabelText('Tipo de edad')).not.toBeInTheDocument();
   });
 

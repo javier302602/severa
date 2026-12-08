@@ -40,6 +40,9 @@ jest.mock('../../../../../../../../src/infrastructure/config/container', () => (
     },
     verificarIntegridadDatasetUseCase: {
       ejecutar: jest.fn()
+    },
+    consultarClasificacionDeDatasetUseCase: {
+      ejecutar: jest.fn()
     }
   }
 }));

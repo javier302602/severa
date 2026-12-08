@@ -467,6 +467,30 @@ export interface CriterioDeClasificacion {
   ordenCategorias?: string[];
 }
 
+// RF-139 + RF-69/70 (camino genérico): GET /analisis-datos/:datasetId/clasificacion.
+export interface NivelConConteo {
+  etiqueta: string;
+  desde: number;
+  cantidad: number;
+}
+
+export interface PuestoDelRanking {
+  puesto: number;
+  fila: number;
+  valor: number;
+  nivel: string;
+  valorDesempate: number | null;
+  valores: Record<string, unknown>;
+}
+
+export interface ResultadoDeClasificacion {
+  criterio: CriterioDeClasificacion | null;
+  columnaClave: string | null;
+  columnasNumericas: Array<{ nombre: string; minimo: number | null; maximo: number | null }>;
+  // null sin escala numérica guardada.
+  clasificacion: { niveles: NivelConConteo[]; sinClasificar: number; total: number; ranking: PuestoDelRanking[] } | null;
+}
+
 export interface ConfiguracionDePlantilla {
   tiposCorregidos: CorreccionesDeTipo;
   // Solo una variable objetivo confirmada viaja en la plantilla.
@@ -591,6 +615,12 @@ export const analisisDatosService = {
     formData.append('archivo', archivo);
     return httpClient.postForm(`/analisis-datos/${datasetId}/verificar-integridad`, formData);
   },
+
+  obtenerClasificacion: (datasetId: string, desempate: string | null): Promise<ResultadoDeClasificacion> =>
+    httpClient.get(`/analisis-datos/${datasetId}/clasificacion`, { desempate: desempate ?? undefined }),
+  // Guarda la escala (PATCH que ya usaban las plantillas, RF-12).
+  guardarEscalaDeClasificacion: (datasetId: string, nombreColumna: string, umbrales: UmbralDeClasificacion[]): Promise<unknown> =>
+    httpClient.patch(`/analisis-datos/${datasetId}/criterio-clasificacion`, { nombreColumna, tipo: 'numerica', umbrales }),
 
   // RF-22 (M-03): series de cargas. Restaurar una carga anterior es abrirla
   // (abrirDataset).

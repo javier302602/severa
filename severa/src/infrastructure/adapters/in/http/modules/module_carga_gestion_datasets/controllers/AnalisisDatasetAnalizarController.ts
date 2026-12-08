@@ -217,3 +217,32 @@ analisisDatasetAnalizarRouter.patch('/analisis-datos/:datasetId/criterio-clasifi
     res.status(400).json({ error: error instanceof Error ? error.message : 'Error desconocido' });
   }
 });
+
+// RF-139 + RF-69/70 (camino genérico): conteo por nivel y ranking con el
+// criterio guardado. ?desempate=<columna numérica>&limite=<n>.
+analisisDatasetAnalizarRouter.get('/analisis-datos/:datasetId/clasificacion', async (req, res) => {
+  const { desempate, limite } = req.query;
+  if (desempate !== undefined && (typeof desempate !== 'string' || desempate.trim() === '')) {
+    res.status(400).json({ error: 'El parámetro "desempate" debe ser el nombre de una columna' });
+    return;
+  }
+  const limiteNumerico = limite === undefined ? undefined : Number(limite);
+  if (limiteNumerico !== undefined && (!Number.isInteger(limiteNumerico) || limiteNumerico < 1)) {
+    res.status(400).json({ error: 'El parámetro "limite" debe ser un entero positivo' });
+    return;
+  }
+
+  try {
+    const resultado = await container.consultarClasificacionDeDatasetUseCase.ejecutar(req.params.datasetId, req.analistaAutenticado!.id, {
+      desempate,
+      limite: limiteNumerico
+    });
+    res.json(resultado);
+  } catch (error) {
+    if (error instanceof DatasetGenericoNoEncontradoError) {
+      res.status(404).json({ error: error.message });
+      return;
+    }
+    res.status(400).json({ error: error instanceof Error ? error.message : 'Error desconocido' });
+  }
+});

@@ -183,10 +183,25 @@ export interface ProcedenciaDeDatasetEnInforme {
   variableObjetivo: string | null;
 }
 
+// RF-139 + RF-69/70 (camino genérico), resumido: la escala que el analista
+// definió para una columna numérica, cuántas filas caen en cada nivel y los
+// primeros puestos del ranking (de mayor a menor).
+export interface ClasificacionEnInforme {
+  columna: string;
+  columnaClave: string | null;
+  // De mayor a menor.
+  niveles: Array<{ etiqueta: string; desde: number; cantidad: number }>;
+  sinClasificar: number;
+  total: number;
+  primeros: Array<{ puesto: number; fila: number; valor: number; nivel: string; clave?: string }>;
+}
+
 export interface DatosInformeDataset {
   // Ausente cuando la sesión no está asociada a un dataset guardado (sesiones
   // anteriores al versionado): en ese caso los datos son los importados.
   procedencia?: ProcedenciaDeDatasetEnInforme;
+  // Ausente si el analista no definió una escala numérica (RF-139).
+  clasificacion?: ClasificacionEnInforme;
   generadoEn: Date;
   generadoPara: string;
   totalFilas: number;

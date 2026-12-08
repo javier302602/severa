@@ -186,3 +186,48 @@ export function narrarVariableObjetivo(datos: DatosInformeDataset): string | nul
   if (!columna) return null;
   return `Variable objetivo definida por el analista: «${columna}». Es una anotación sobre el propósito del análisis: este informe no construye ningún modelo a partir de ella.`;
 }
+
+export interface ClasificacionNarrada {
+  parrafo: string;
+  encabezadosNiveles: string[];
+  filasNiveles: string[][];
+  tituloRanking: string;
+  encabezadosRanking: string[];
+  filasRanking: string[][];
+}
+
+function porcentaje(cantidad: number, total: number): string {
+  return total === 0 ? '0.0%' : `${((cantidad / total) * 100).toFixed(1)}%`;
+}
+
+// RF-139 + RF-69/70 (camino genérico), resumido para §18: la escala del
+// analista, cuántas filas caen en cada nivel y los primeros del ranking.
+// Los mismos textos para el PDF y el Word.
+export function narrarClasificacion(datos: DatosInformeDataset): ClasificacionNarrada | null {
+  const clasificacion = datos.clasificacion;
+  if (!clasificacion) return null;
+  const { columna, columnaClave, niveles, sinClasificar, total, primeros } = clasificacion;
+  const filasNiveles = niveles.map((nivel, indice) => [
+    nivel.etiqueta,
+    indice === 0 ? `${nivel.desde} o más` : `${nivel.desde} a menos de ${niveles[indice - 1].desde}`,
+    String(nivel.cantidad),
+    porcentaje(nivel.cantidad, total)
+  ]);
+  if (sinClasificar > 0) filasNiveles.push(['Sin clasificar', 'sin valor o debajo del primer corte', String(sinClasificar), porcentaje(sinClasificar, total)]);
+  return {
+    parrafo:
+      `Clasificación definida por el analista sobre «${columna}», con una escala de ${niveles.length} nivel(es). ` +
+      `El ranking ordena las filas por «${columna}» de mayor a menor; los empates conservan el orden original del dataset.`,
+    encabezadosNiveles: ['Nivel', `Rango de «${columna}»`, 'Filas', '%'],
+    filasNiveles,
+    tituloRanking: `Ranking por «${columna}» (primeros ${primeros.length})`,
+    encabezadosRanking: ['#', 'Fila', ...(columnaClave ? [columnaClave] : []), columna, 'Nivel'],
+    filasRanking: primeros.map((puesto) => [
+      String(puesto.puesto),
+      String(puesto.fila),
+      ...(columnaClave ? [puesto.clave ?? ''] : []),
+      String(puesto.valor),
+      puesto.nivel
+    ])
+  };
+}

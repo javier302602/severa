@@ -187,6 +187,20 @@ describe('ConfigurarCriterioDeClasificacion', () => {
     ).rejects.toThrow(ColumnaDeDatasetInvalidaError);
   });
 
+  test.each([
+    ['un nombre vacío', [{ minimo: 0, etiqueta: '  ' }], 'necesita un nombre'],
+    ['un corte que no es número', [{ minimo: Number.NaN, etiqueta: 'Bajo' }], 'corte numérico'],
+    ['nombres repetidos', [{ minimo: 0, etiqueta: 'Alto' }, { minimo: 5, etiqueta: 'alto' }], 'repetido'],
+    ['cortes repetidos', [{ minimo: 5, etiqueta: 'Medio' }, { minimo: 5, etiqueta: 'Alto' }], 'repetido'],
+    ['"Sin clasificar" como nivel', [{ minimo: 0, etiqueta: 'Sin clasificar' }], 'reservado']
+  ])('rechaza una escala con %s', async (_caso, umbrales, mensaje) => {
+    const repository = repositorioFalso(datasetNumerico, registrosNumericos);
+    const usecase = new ConfigurarCriterioDeClasificacion(repository);
+
+    await expect(usecase.ejecutar('d1', 'analista-A', { nombreColumna: 'Puntaje', tipo: 'numerica', umbrales })).rejects.toThrow(mensaje);
+    expect(repository.actualizarCriterioClasificacion).not.toHaveBeenCalled();
+  });
+
   test('rechaza tipo "ordinal" sobre columna numérica (tipo inconsistente con lo detectado)', async () => {
     const repository = repositorioFalso(datasetNumerico, registrosNumericos);
     const usecase = new ConfigurarCriterioDeClasificacion(repository);

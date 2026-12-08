@@ -30,7 +30,7 @@ import {
 } from './GeneradorInformePDF';
 import { formatearMomento } from './FormatoDeFechasInforme';
 import { ENCABEZADO_NIVEL_DE_RIESGO, nivelSegunEscala, notaDeReferenciaCvss, textoProporcionUrgente, leyendaDeRanking } from './EscalaEnInforme';
-import { encabezadoDeColumnaTipo, narrarLimpiezaRealizada, narrarTiposCorregidos, narrarVariableObjetivo } from './NarrativaDeProcedenciaDataset';
+import { encabezadoDeColumnaTipo, narrarLimpiezaRealizada, narrarClasificacion, narrarTiposCorregidos, narrarVariableObjetivo } from './NarrativaDeProcedenciaDataset';
 
 // M-10 Ronda 2, Pasada 2-A (RF-130): orquestador nuevo de la plantilla
 // universal de 20 secciones. NO ESTÁ CONECTADO al puerto público
@@ -1104,6 +1104,15 @@ function dibujarSeccionConclusiones(doc: PDFKit.PDFDocument, contexto: ContextoI
           'este informe: SIADE diagnostica el dataset tal cual fue importado, sin ajustar el análisis a un caso de uso ' +
           'de negocio específico.'
       );
+
+      const clasificacion = narrarClasificacion(datos);
+      if (clasificacion) {
+        subseccion(doc, 'Clasificación por nivel');
+        parrafo(doc, clasificacion.parrafo);
+        dibujarTabla(doc, clasificacion.encabezadosNiveles, clasificacion.filasNiveles);
+        subseccion(doc, clasificacion.tituloRanking);
+        dibujarTabla(doc, clasificacion.encabezadosRanking, clasificacion.filasRanking);
+      }
 
       subseccion(doc, 'Limitaciones conocidas');
       datos.limitacionesConocidas.forEach((limitacion) => {

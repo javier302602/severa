@@ -76,8 +76,8 @@ Backend nombra el caso de uso o servicio principal; test es el archivo de prueba
 | RF-66 | Visualización de Diferencia de Medias | Should | `CompararPorTipoDeVulnerabilidad` | Comparación | `CompararPorTipoDeVulnerabilidad.test.ts` | cumple |  |
 | RF-67 | Tabla Comparativa por Categoría | Should | `CompararPorCategoria` | Comparación | `CompararPorCategoria.test.ts` | cumple |  |
 | RF-68 | Resaltado de la Categoría con Mayor Promedio | Could | — | — | — | no | No se resalta la categoría con mayor promedio. |
-| RF-69 | Clasificación por Criterio de Priorización Configurable | Must | `ClasificarRiesgo` | Priorización / Perfil › Escala | `ClasificarRiesgo.test.ts` | cumple | Catálogo. El genérico va en RF-139. |
-| RF-70 | Ranking de Urgencia de Atención | Must | `GenerarRankingUrgencia` | Priorización | `GenerarRankingUrgencia.test.ts` | cumple | Catálogo. El genérico va en RF-139. |
+| RF-69 | Clasificación por Criterio de Priorización Configurable | Must | `ClasificarRiesgo` | Priorización / Perfil › Escala; Análisis de Datos › Clasificación | `ClasificarRiesgo.test.ts` | cumple | Catálogo: escala del perfil. Genérico: escala propia por dataset (RF-139). |
+| RF-70 | Ranking de Urgencia de Atención | Must | `GenerarRankingUrgencia` | Priorización; Análisis de Datos › Clasificación | `GenerarRankingUrgencia.test.ts` | cumple | Catálogo: ponderado 70/30. Genérico: de mayor a menor por la columna que clasifica, desempate opcional por otra columna (si no, orden original). |
 | RF-71 | Estimación de Plazo Recomendado de Atención | Must | `MotorDePriorizacion` | Priorización / Perfil › Escala | `MotorDePriorizacion.test.ts` | cumple |  |
 | RF-72 | Relación entre el Criterio de Clasificación y el Tiempo Real de Atención | Should | `MotorDePriorizacion` | Priorización (columna "Plazo frente al tiempo real") | `RankingPage.test.tsx` | cumple |  |
 | RF-73 | Propuesta de Priorización Basada en Estadística | Must | `GenerarRankingUrgencia` | Priorización (Cómo se ordena, pesos de consulta) | `GenerarRankingUrgencia.test.ts` | cumple |  |
@@ -146,6 +146,6 @@ Backend nombra el caso de uso o servicio principal; test es el archivo de prueba
 | RF-136 | Versionado de Datasets Procesados | Must | `ListarVersionesDeDataset` | Análisis de Datos › Versiones | `VersionesDeDataset.test.ts` | cumple |  |
 | RF-137 | Protección contra Sobrescritura del Dataset Original | Must | `AplicarLimpiezaDeDataset` | Análisis de Datos › Versiones | `VersionesDeDataset.test.ts` | cumple |  |
 | RF-138 | Bitácora de Auditoría de Operaciones sobre Datasets | Must | `ConsultarBitacoraDeDataset` | Análisis de Datos › Versiones | `LimpiezaDeDataset.test.ts` | cumple |  |
-| RF-139 | Configuración del Criterio de Clasificación y Priorización | Must | `ConfigurarCriterioDeClasificacion` | Perfil › Escala (solo catálogo) | `ConfigurarCriterioDeClasificacion.test.ts` | parcial | Genérico: el criterio se guarda pero nada lo usa y no tiene pantalla. |
+| RF-139 | Configuración del Criterio de Clasificación y Priorización | Must | `ConfigurarCriterioDeClasificacion` | Perfil › Escala (catálogo); Análisis de Datos › Clasificación (genérico) | `ConsultarClasificacionDeDataset.test.ts`, `ClasificacionSeccion.test.tsx` | cumple | Genérico: columna numérica + escala con cortes y nombres (Bajo/Medio/Alto/Crítico por defecto); conteo por nivel y ranking en pantalla, resumidos en §18 del informe. |
 
-**Resumen:** 127 cumplen, 1 parciales, 2 no (ambos Could), 9 bloqueados.
+**Resumen:** 128 cumplen, 0 parciales, 2 no (ambos Could), 9 bloqueados.

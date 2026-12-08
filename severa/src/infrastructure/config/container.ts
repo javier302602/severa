@@ -108,6 +108,7 @@ import { ConvertirUrlAExcel } from '../../application/usecases/module_carga_gest
 import { ExportarDatasetGenerico } from '../../application/usecases/module_carga_gestion_datasets/ExportarDatasetGenerico';
 import { AnalizarDatasetGenericoConAuditoria } from '../../application/usecases/module_seguridad_auditoria/decoradores/AnalizarDatasetGenericoConAuditoria';
 import { ConfigurarCriterioDeClasificacion } from '../../application/usecases/module_carga_gestion_datasets/ConfigurarCriterioDeClasificacion';
+import { ConsultarClasificacionDeDataset } from '../../application/usecases/module_carga_gestion_datasets/ConsultarClasificacionDeDataset';
 import { VerificarIntegridadDataset } from '../../application/usecases/module_carga_gestion_datasets/VerificarIntegridadDataset';
 import { EvaluarSerieDeTiempoGenerico } from '../../application/usecases/module_deteccion_variables/EvaluarSerieDeTiempoGenerico';
 import { SugerirVariableObjetivo } from '../../application/usecases/module_deteccion_variables/SugerirVariableObjetivo';
@@ -511,6 +512,8 @@ export const container = {
   // la variable objetivo — las tres cambian cómo se interpreta el dataset, y
   // las tres puede aplicarlas una plantilla de análisis (RF-12).
   configurarCriterioDeClasificacionUseCase,
+  // RF-139 + RF-69/70 (camino genérico): solo lee, no se audita.
+  consultarClasificacionDeDatasetUseCase: new ConsultarClasificacionDeDataset(datasetGenericoRepository),
   // RF-12 (M-02): plantillas de análisis. Aplicar una pasa por los tres casos
   // de uso de arriba, ya decorados: cada cambio queda auditado y en la
   // bitácora como si el analista lo hubiera hecho a mano.

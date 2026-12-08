@@ -41,7 +41,7 @@ import {
 // ejecución. La unión discriminada es la misma para todos los formatos a
 // propósito — un pipeline nuevo tiene que resolverse en todos.
 import type { ContextoInformeUniversal } from './InformeUniversalRF130';
-import { encabezadoDeColumnaTipo, narrarLimpiezaRealizada, narrarTiposCorregidos, narrarVariableObjetivo } from './NarrativaDeProcedenciaDataset';
+import { encabezadoDeColumnaTipo, narrarLimpiezaRealizada, narrarClasificacion, narrarTiposCorregidos, narrarVariableObjetivo } from './NarrativaDeProcedenciaDataset';
 import { formatearMomento, formatearDiaCalendario } from './FormatoDeFechasInforme';
 import {
   ENCABEZADO_NIVEL_DE_RIESGO,
@@ -1047,12 +1047,22 @@ function seccionInterpretacionGenerico(datos: DatosInformeDataset): BloqueDeInfo
 // 18. Conclusiones — sin "Aplicación práctica": ese contenido es propio del
 // dominio de vulnerabilidades.
 function seccionConclusionesGenerico(datos: DatosInformeDataset): BloqueDeInforme[] {
+  const clasificacion = narrarClasificacion(datos);
   return [
     texto(
       'A partir de los hallazgos de la sección anterior, este cierre reúne las limitaciones a tener en cuenta al usar ' +
         'este informe: SIADE diagnostica el dataset tal cual fue importado, sin ajustar el análisis a un caso de uso ' +
         'de negocio específico.'
     ),
+    ...(clasificacion
+      ? [
+          subtitulo('Clasificación por nivel'),
+          texto(clasificacion.parrafo),
+          tabla(clasificacion.encabezadosNiveles, clasificacion.filasNiveles),
+          subtitulo(clasificacion.tituloRanking),
+          tabla(clasificacion.encabezadosRanking, clasificacion.filasRanking)
+        ]
+      : []),
     subtitulo('Limitaciones conocidas'),
     ...datos.limitacionesConocidas.map((limitacion) => vineta(limitacion))
   ];

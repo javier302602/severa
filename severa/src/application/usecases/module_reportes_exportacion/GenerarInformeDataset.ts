@@ -6,7 +6,8 @@ import {
   FormatoDeInforme,
   OpcionesDeInforme,
   OperacionDeLimpiezaEnInforme,
-  ProcedenciaDeDatasetEnInforme
+  ProcedenciaDeDatasetEnInforme,
+  ClasificacionEnInforme
 } from '../../ports/out/reportes/GeneradorDeInformes';
 import { DatasetGenericoRepository } from '../../ports/out/persistencia/repositorios/DatasetGenericoRepository';
 import { versionesEnElCamino } from '../../../domain/services/data-cleaning/LinajeDeVersiones';
@@ -14,6 +15,11 @@ import { AnalistaRepository } from '../../ports/out/persistencia/repositorios/An
 import { recopilarDatosDeInformeDataset } from './RecopilarDatosDeInformeDataset';
 import { SesionAnalisisNoEncontradaError } from '../../../domain/errors/SesionAnalisisNoEncontradaError';
 import { resolverNombreAnalistaParaInforme } from '../../utils/ResolverNombreAnalistaParaInforme';
+import { DatasetGenerico } from '../../../domain/entities/DatasetGenerico';
+import { clasificarYOrdenar } from '../../../domain/services/classification/ClasificadorDeRiesgoGenerico';
+
+// RF-139: cuántos puestos del ranking van al informe (el resto, en pantalla).
+export const PUESTOS_DEL_RANKING_EN_INFORME = 10;
 
 // Mejora 4 (Análisis de Datos General) — Fase 5.
 export class GenerarInformeDataset implements GenerarInformeDatasetUseCase {
@@ -32,10 +38,15 @@ export class GenerarInformeDataset implements GenerarInformeDatasetUseCase {
 
     const generadoPara = await resolverNombreAnalistaParaInforme(this.analistaRepository, analistaId);
     const datos = recopilarDatosDeInformeDataset(datosSesion.columnas, datosSesion.filas, generadoPara, datosSesion.tiposCorregidos);
-    const procedencia = await this.resolverProcedencia(analistaId, datosSesion.datasetId);
+    const dataset = datosSesion.datasetId ? await this.datasetGenericoRepository.buscarPorId(datosSesion.datasetId, analistaId) : null;
+    const procedencia = dataset ? await this.resolverProcedencia(analistaId, dataset) : undefined;
+    const clasificacion = dataset ? resumirClasificacion(dataset, datosSesion.filas) : undefined;
 
     return this.geradorDeInformes.generarInformeEnFormato(
-      { pipeline: 'generico', datos: procedencia ? { ...datos, procedencia } : datos },
+      {
+        pipeline: 'generico',
+        datos: { ...datos, ...(procedencia ? { procedencia } : {}), ...(clasificacion ? { clasificacion } : {}) }
+      },
       formato,
       opciones
     );
@@ -45,10 +56,7 @@ export class GenerarInformeDataset implements GenerarInformeDatasetUseCase {
   // de lo guardado (versiones y bitácora), no de la sesión, para que el
   // informe diga lo mismo que vería el analista en la bitácora. Si el dataset
   // ya no existe se genera el informe igual, sin esa parte.
-  private async resolverProcedencia(analistaId: string, datasetId: string | undefined): Promise<ProcedenciaDeDatasetEnInforme | undefined> {
-    if (!datasetId) return undefined;
-    const dataset = await this.datasetGenericoRepository.buscarPorId(datasetId, analistaId);
-    if (!dataset) return undefined;
+  private async resolverProcedencia(analistaId: string, dataset: DatasetGenerico): Promise<ProcedenciaDeDatasetEnInforme> {
 
     let operaciones: OperacionDeLimpiezaEnInforme[] = [];
     if (!dataset.esOriginal) {
@@ -92,6 +100,28 @@ export class GenerarInformeDataset implements GenerarInformeDatasetUseCase {
       variableObjetivo: dataset.variableObjetivo.estado === 'confirmada' ? dataset.variableObjetivo.columna : null
     };
   }
+}
+
+// RF-139 (resumido en el informe): la escala del analista aplicada a los datos
+// del informe, sin desempate (el desempate es una elección de la pantalla).
+function resumirClasificacion(dataset: DatasetGenerico, filas: Record<string, unknown>[]): ClasificacionEnInforme | undefined {
+  const criterio = dataset.criterioClasificacion;
+  if (criterio?.tipo !== 'numerica') return undefined;
+  const { niveles, sinClasificar, total, ranking } = clasificarYOrdenar(filas, criterio);
+  return {
+    columna: criterio.nombreColumna,
+    columnaClave: dataset.columnaClave,
+    niveles,
+    sinClasificar,
+    total,
+    primeros: ranking.slice(0, PUESTOS_DEL_RANKING_EN_INFORME).map((puesto) => ({
+      puesto: puesto.puesto,
+      fila: puesto.fila,
+      valor: puesto.valor,
+      nivel: puesto.nivel,
+      ...(dataset.columnaClave ? { clave: String(puesto.valores[dataset.columnaClave] ?? '') } : {})
+    }))
+  };
 }
 
 function esOperacionDeLimpieza(operacion: string): boolean {

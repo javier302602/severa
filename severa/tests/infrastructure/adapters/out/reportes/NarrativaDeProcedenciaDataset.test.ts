@@ -308,4 +308,35 @@ describe('la procedencia llega al informe en los dos renderers', () => {
       expect(texto).toContain('Variable objetivo definida por el analista: «puntaje».');
     });
   });
+
+  test('sección 18 (RF-139): escala, conteo por nivel y primeros del ranking, en bloques y en PDF', async () => {
+    const datos: DatosInformeDataset = {
+      ...datosCon(),
+      clasificacion: {
+        columna: 'puntaje',
+        columnaClave: 'ciudad',
+        niveles: [
+          { etiqueta: 'Alto', desde: 5, cantidad: 2 },
+          { etiqueta: 'Bajo', desde: 0, cantidad: 4 }
+        ],
+        sinClasificar: 0,
+        total: 6,
+        primeros: [{ puesto: 1, fila: 6, valor: 6.5, nivel: 'Alto', clave: 'Lima' }]
+      }
+    };
+    const enBloques = textoDeSeccion(await construirContenidoInforme({ pipeline: 'generico', datos }), 18);
+    const enPdf = await textoDeSeccionEnPdf(datos, 18);
+
+    [enBloques, enPdf].forEach((texto) => {
+      expect(texto).toContain('Clasificación definida por el analista sobre «puntaje»');
+      expect(texto).toContain('5 o más');
+      expect(texto).toContain('0 a menos de 5');
+      expect(texto).toContain('Lima');
+    });
+  });
+
+  test('sección 18 sin escala: no aparece la clasificación', async () => {
+    const enBloques = textoDeSeccion(await construirContenidoInforme({ pipeline: 'generico', datos: datosCon() }), 18);
+    expect(enBloques).not.toContain('Clasificación definida');
+  });
 });

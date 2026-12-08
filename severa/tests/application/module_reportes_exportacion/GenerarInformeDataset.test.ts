@@ -10,6 +10,7 @@ import { AplicarLimpiezaDeDataset } from '../../../src/application/usecases/modu
 import { DefinirVariableObjetivo } from '../../../src/application/usecases/module_deteccion_variables/DefinirVariableObjetivo';
 import { CorregirTipoDeVariable } from '../../../src/application/usecases/module_deteccion_variables/CorregirTipoDeVariable';
 import { DatasetGenericoRepositoryEnMemoria, cargarDatasetDePrueba } from '../../dobles/DatasetGenericoRepositoryEnMemoria';
+import { CriterioDeClasificacionValue } from '../../../src/domain/shared/value-objects/CriterioDeClasificacion';
 
 function analistaRepositoryFalso(): AnalistaRepository {
   const analista = new Analista('analista-A', 'Ana Torres', new Correo('ana@example.com'), 'hash', 'analista');
@@ -212,5 +213,58 @@ describe('GenerarInformeDataset — procedencia de los datos', () => {
     gerador.generarInformeEnFormato.mock.calls.forEach(([solicitado]) => {
       expect(solicitado.datos).not.toHaveProperty('procedencia');
     });
+  });
+});
+
+describe('GenerarInformeDataset — clasificación resumida (RF-139)', () => {
+  async function preparar() {
+    const repositorio = new DatasetGenericoRepositoryEnMemoria();
+    const store = new SesionAnalisisStoreEnMemoria();
+    const cargado = await cargarDatasetDePrueba(repositorio, store, {
+      columnas: { activo: ['A', 'B', 'C', 'D'], puntaje: [2, 9, null, 5] }
+    });
+    const gerador = geradorDeInformesFalso();
+    const informe = new GenerarInformeDataset(store, gerador, analistaRepositoryFalso(), repositorio);
+    const datos = () => {
+      const [solicitado] = gerador.generarInformeEnFormato.mock.calls[0];
+      if (solicitado.pipeline !== 'generico') throw new Error('se esperaba el pipeline genérico');
+      return solicitado.datos;
+    };
+    return { repositorio, informe, datos, ...cargado };
+  }
+
+  test('con una escala numérica guardada, el informe lleva el conteo por nivel y los primeros del ranking', async () => {
+    const { repositorio, informe, datos, datasetId, sesionId } = await preparar();
+    const escala = CriterioDeClasificacionValue.numerica('puntaje', [
+      { minimo: 0, etiqueta: 'Bajo' },
+      { minimo: 8, etiqueta: 'Alto' }
+    ]);
+    await repositorio.actualizarCriterioClasificacion(datasetId, 'analista-A', escala, 'activo');
+
+    await informe.ejecutar('analista-A', sesionId, 'pdf');
+
+    expect(datos().clasificacion).toEqual({
+      columna: 'puntaje',
+      columnaClave: 'activo',
+      niveles: [
+        { etiqueta: 'Alto', desde: 8, cantidad: 1 },
+        { etiqueta: 'Bajo', desde: 0, cantidad: 2 }
+      ],
+      sinClasificar: 1,
+      total: 4,
+      primeros: [
+        { puesto: 1, fila: 2, valor: 9, nivel: 'Alto', clave: 'B' },
+        { puesto: 2, fila: 4, valor: 5, nivel: 'Bajo', clave: 'D' },
+        { puesto: 3, fila: 1, valor: 2, nivel: 'Bajo', clave: 'A' }
+      ]
+    });
+  });
+
+  test('sin escala guardada, el informe no trae la parte de clasificación', async () => {
+    const { informe, datos, sesionId } = await preparar();
+
+    await informe.ejecutar('analista-A', sesionId, 'pdf');
+
+    expect(datos()).not.toHaveProperty('clasificacion');
   });
 });
