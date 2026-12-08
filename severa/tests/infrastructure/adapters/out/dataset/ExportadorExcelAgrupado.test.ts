@@ -116,5 +116,11 @@ describe('ExportadorExcelAgrupado', () => {
       }
     });
     expect(totalFilasDeDatos).toBe(343_441);
-  }, 60_000);
+    // Límite propio de este test, no de la suite. Con 60 s fallaba en Node
+    // 22.22.0 (la versión del proyecto): escribir y releer 343.441 filas
+    // tarda ~46 s solo y 86-88 s cuando jest corre los demás archivos en
+    // paralelo y le quita CPU. El tamaño no se puede bajar sin dejar de
+    // reproducir el bug, así que se le da margen (unas 2 veces el peor tiempo
+    // medido) en vez de dejarlo dependiendo de la carga de la máquina.
+  }, 180_000);
 });
