@@ -284,6 +284,9 @@ function SeccionPorCategoria() {
   const { data, isLoading, isError, error } = useComparacionPorCategoria(agrupacion, valor);
   const etiquetaAgrupacion = VARIABLES_DE_AGRUPACION.find((v) => v.valor === agrupacion)!.etiqueta;
   const etiquetaValor = VARIABLES_DE_VALOR.find((v) => v.valor === valor)!.etiqueta;
+  // RF-68: la categoría (o las empatadas) con el promedio más alto se resalta.
+  const medias = (data ?? []).map((fila) => fila.media).filter((media): media is number => media !== null);
+  const mayorMedia = medias.length > 0 ? Math.max(...medias) : null;
 
   return (
     <section className="space-y-3 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 shadow-sm p-6">
@@ -315,6 +318,11 @@ function SeccionPorCategoria() {
       {isLoading && <Spinner etiqueta="Comparando…" />}
       {isError && <MensajeError mensaje={mensajeDeError(error)} />}
       {data && data.length === 0 && <EstadoVacio mensaje="No hay vulnerabilidades para comparar." />}
+      {data && mayorMedia !== null && (
+        <p className="text-sm text-slate-700 dark:text-slate-300" data-testid="mayor-promedio">
+          Mayor promedio de {etiquetaValor}: {formatearEstadistico(mayorMedia)}, en la fila resaltada.
+        </p>
+      )}
       {data && data.length > 0 && (
         <table className="w-full overflow-hidden rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 shadow-sm text-sm">
           <thead className="bg-slate-50 dark:bg-slate-800/60 text-left text-slate-600 dark:text-slate-400">
@@ -327,7 +335,11 @@ function SeccionPorCategoria() {
           </thead>
           <tbody>
             {data.map((fila) => (
-              <tr key={fila.categoria} className="border-t border-slate-100 dark:border-slate-800">
+              <tr
+                key={fila.categoria}
+                data-mayor-promedio={fila.media !== null && fila.media === mayorMedia ? 'true' : undefined}
+                className={`border-t border-slate-100 dark:border-slate-800 ${fila.media !== null && fila.media === mayorMedia ? 'bg-amber-50 font-semibold dark:bg-amber-950/30' : ''}`}
+              >
                 <td className="px-4 py-2 font-medium text-slate-900 dark:text-slate-100">{fila.categoria}</td>
                 <td className="px-4 py-2">{fila.cantidad}</td>
                 <td className="px-4 py-2">{formatearEstadistico(fila.media)}</td>

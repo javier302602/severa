@@ -39,7 +39,7 @@ Backend nombra el caso de uso o servicio principal; test es el archivo de prueba
 | RF-29 | Visualización de Atributo Categórico Principal | Must | `VulnerabilidadController` | Detalle de vulnerabilidad | `VulnerabilidadController.test.ts` | cumple |  |
 | RF-30 | Visualización de Variable de Agrupación | Must | `VulnerabilidadController` | Detalle de vulnerabilidad | `VulnerabilidadController.test.ts` | cumple |  |
 | RF-31 | Visualización de Fechas Asociadas | Should | `VariablesVulnerabilidad` | — | `VariablesVulnerabilidad.test.ts` | bloqueado |  |
-| RF-32 | Comparación de Dos Registros | Could | — | — | — | no | No hay comparación de dos fichas. |
+| RF-32 | Comparación de Dos Registros | Could | `ConsultarVulnerabilidadPorCve` (detalle existente) | Catálogo (elegir dos) › Comparar dos fichas | `CompararFichasPage.test.tsx`, `CatalogoCompararFichas.test.tsx` | cumple | Campos de la ficha alineados; los que difieren se marcan. Reusa GET /vulnerabilidades/:cve. |
 | RF-33 | Generación de Tabla de Frecuencias Sin Agrupar | Must | `GenerarDistribucionFrecuencias` | Estadísticas › Frecuencias | `GenerarDistribucionFrecuencias.test.ts` | cumple |  |
 | RF-34 | Generación de Tabla Agrupada en Intervalos | Must | `GenerarDistribucionFrecuencias` | Estadísticas › Frecuencias | `GenerarDistribucionFrecuencias.test.ts` | cumple |  |
 | RF-35 | Cálculo de Marca de Clase | Must | `GenerarDistribucionFrecuencias` | Estadísticas › Frecuencias | `GenerarDistribucionFrecuencias.test.ts` | cumple |  |
@@ -75,7 +75,7 @@ Backend nombra el caso de uso o servicio principal; test es el archivo de prueba
 | RF-65 | Agrupación por Variable Categórica Secundaria | Must | `CompararPorCategoriasCruzadas` | Comparación › Por dos categorías | `CompararPorCategoriasCruzadas.test.ts` | cumple |  |
 | RF-66 | Visualización de Diferencia de Medias | Should | `CompararPorTipoDeVulnerabilidad` | Comparación | `CompararPorTipoDeVulnerabilidad.test.ts` | cumple |  |
 | RF-67 | Tabla Comparativa por Categoría | Should | `CompararPorCategoria` | Comparación | `CompararPorCategoria.test.ts` | cumple |  |
-| RF-68 | Resaltado de la Categoría con Mayor Promedio | Could | — | — | — | no | No se resalta la categoría con mayor promedio. |
+| RF-68 | Resaltado de la Categoría con Mayor Promedio | Could | — | Comparación › Por categoría | `ComparacionPorCategoria.test.tsx` | cumple | Se resalta la fila de mayor promedio (todas, si empatan). |
 | RF-69 | Clasificación por Criterio de Priorización Configurable | Must | `ClasificarRiesgo` | Priorización / Perfil › Escala; Análisis de Datos › Clasificación | `ClasificarRiesgo.test.ts` | cumple | Catálogo: escala del perfil. Genérico: escala propia por dataset (RF-139). |
 | RF-70 | Ranking de Urgencia de Atención | Must | `GenerarRankingUrgencia` | Priorización; Análisis de Datos › Clasificación | `GenerarRankingUrgencia.test.ts` | cumple | Catálogo: ponderado 70/30. Genérico: de mayor a menor por la columna que clasifica, desempate opcional por otra columna (si no, orden original). |
 | RF-71 | Estimación de Plazo Recomendado de Atención | Must | `MotorDePriorizacion` | Priorización / Perfil › Escala | `MotorDePriorizacion.test.ts` | cumple |  |
@@ -148,4 +148,4 @@ Backend nombra el caso de uso o servicio principal; test es el archivo de prueba
 | RF-138 | Bitácora de Auditoría de Operaciones sobre Datasets | Must | `ConsultarBitacoraDeDataset` | Análisis de Datos › Versiones | `LimpiezaDeDataset.test.ts` | cumple |  |
 | RF-139 | Configuración del Criterio de Clasificación y Priorización | Must | `ConfigurarCriterioDeClasificacion` | Perfil › Escala (catálogo); Análisis de Datos › Clasificación (genérico) | `ConsultarClasificacionDeDataset.test.ts`, `ClasificacionSeccion.test.tsx` | cumple | Genérico: columna numérica + escala con cortes y nombres (Bajo/Medio/Alto/Crítico por defecto); conteo por nivel y ranking en pantalla, resumidos en §18 del informe. |
 
-**Resumen:** 128 cumplen, 0 parciales, 2 no (ambos Could), 9 bloqueados.
+**Resumen:** 130 cumplen, 0 parciales, 0 no, 9 bloqueados (M-16 y RF-20/31/102).

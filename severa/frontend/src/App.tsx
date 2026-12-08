@@ -14,6 +14,7 @@ import { ImportarDatasetPage } from './pages/dataset/ImportarDatasetPage';
 import { AnalisisDatosPage } from './pages/analisis-datos/AnalisisDatosPage';
 import { CatalogoPage } from './pages/catalogo/CatalogoPage';
 import { VulnerabilidadDetallePage } from './pages/catalogo/VulnerabilidadDetallePage';
+import { CompararFichasPage } from './pages/catalogo/CompararFichasPage';
 import { ResumenEstadisticoPage } from './pages/estadisticas/ResumenEstadisticoPage';
 import { DistribucionFrecuenciasPage } from './pages/estadisticas/DistribucionFrecuenciasPage';
 import { GraficosPage } from './pages/graficos/GraficosPage';
@@ -44,6 +45,7 @@ export default function App() {
               <Route path={RUTAS.dataset} element={<ImportarDatasetPage />} />
               <Route path={RUTAS.analisisDatos} element={<AnalisisDatosPage />} />
               <Route path={RUTAS.catalogo} element={<CatalogoPage />} />
+              <Route path={RUTAS.compararFichasRuta} element={<CompararFichasPage />} />
               <Route path={RUTAS.vulnerabilidadDetalle(':cve')} element={<VulnerabilidadDetallePage />} />
               <Route path={RUTAS.estadisticas} element={<ResumenEstadisticoPage />} />
               <Route path={RUTAS.estadisticasFrecuencias} element={<DistribucionFrecuenciasPage />} />

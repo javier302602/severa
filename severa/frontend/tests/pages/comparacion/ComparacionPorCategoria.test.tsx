@@ -67,6 +67,13 @@ describe('ComparacionPage — por categoría', () => {
     const filas = within(seccion).getAllByRole('row').slice(1).map((fila) => fila.textContent);
     expect(filas).toEqual(['Bajo12.00N/A', 'Moderado0N/AN/A', 'Alto0N/AN/A', 'Crítico29.100.57']);
     expect(within(seccion).getByRole('link', { name: DESCRIPCION })).toHaveAttribute('href', '/perfil#escala-de-clasificacion');
+    // RF-68: se resalta la categoría con el mayor promedio, y solo esa.
+    expect(within(seccion).getByTestId('mayor-promedio')).toHaveTextContent('Mayor promedio de CVSS: 9.10, en la fila resaltada.');
+    const resaltadas = within(seccion)
+      .getAllByRole('row')
+      .filter((fila) => fila.getAttribute('data-mayor-promedio') === 'true')
+      .map((fila) => within(fila).getAllByRole('cell')[0].textContent);
+    expect(resaltadas).toEqual(['Crítico']);
   });
 
   test('al agrupar por otra variable pide esa variable y ya no muestra el rótulo de escala', async () => {

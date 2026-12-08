@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
-import { Link } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import { useBuscarVulnerabilidades } from '../../hooks/useBusqueda';
 import type { CriteriosBusqueda } from '../../api/busquedaService';
 import type { EstadoRemediacion } from '../../types/EstadoRemediacion';
@@ -60,6 +60,10 @@ function aCriterios(datos: DatosFiltro): CriteriosBusqueda {
 
 export function CatalogoPage() {
   const [criteriosActivos, setCriteriosActivos] = useState<CriteriosBusqueda | null>(null);
+  const navigate = useNavigate();
+  const [aComparar, setAComparar] = useState<string[]>([]);
+  const alternarComparacion = (cve: string) =>
+    setAComparar((actuales) => (actuales.includes(cve) ? actuales.filter((c) => c !== cve) : [...actuales, cve].slice(0, 2)));
 
   const {
     register,
@@ -191,9 +195,24 @@ export function CatalogoPage() {
 
       {data && resultados.length > 0 && (
         <>
+          {/* RF-32: elegir dos fichas y verlas lado a lado. */}
+          <div className="flex flex-wrap items-center gap-3 text-sm text-slate-600 dark:text-slate-400">
+            <span>Elegí dos para compararlas ({aComparar.length} de 2).</span>
+            <button
+              type="button"
+              disabled={aComparar.length !== 2}
+              onClick={() => navigate(RUTAS.compararFichas(aComparar[0], aComparar[1]))}
+              className="rounded-md bg-slate-900 px-3 py-1.5 font-medium text-white hover:bg-slate-800 disabled:opacity-50 dark:bg-slate-200 dark:text-slate-900 dark:hover:bg-slate-300"
+            >
+              Comparar las dos fichas
+            </button>
+          </div>
           <table className="w-full overflow-hidden rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 shadow-sm text-sm">
             <thead className="bg-slate-50 dark:bg-slate-800/60 text-left text-slate-600 dark:text-slate-400">
               <tr>
+                <th className="px-4 py-2">
+                  <span className="sr-only">Elegir para comparar</span>
+                </th>
                 <th className="px-4 py-2">CVE</th>
                 <th className="px-4 py-2">Software</th>
                 <th className="px-4 py-2">CVSS</th>
@@ -205,6 +224,15 @@ export function CatalogoPage() {
             <tbody>
               {resultados.map((item) => (
                 <tr key={item.cve} className="border-t border-slate-100 dark:border-slate-800 hover:bg-slate-50 dark:hover:bg-slate-700/60">
+                  <td className="px-4 py-2">
+                    <input
+                      type="checkbox"
+                      aria-label={`Comparar ${item.cve}`}
+                      checked={aComparar.includes(item.cve)}
+                      disabled={!aComparar.includes(item.cve) && aComparar.length === 2}
+                      onChange={() => alternarComparacion(item.cve)}
+                    />
+                  </td>
                   <td className="px-4 py-2">
                     <Link to={RUTAS.vulnerabilidadDetalle(item.cve)} className="font-medium text-slate-900 dark:text-slate-100 underline">
                       {item.cve}

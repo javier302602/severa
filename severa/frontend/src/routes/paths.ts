@@ -12,6 +12,9 @@ export const RUTAS = {
   analisisDatos: '/analisis-datos',
   catalogo: '/catalogo',
   vulnerabilidadDetalle: (cve: string) => `/catalogo/${cve}`,
+  // RF-32
+  compararFichasRuta: '/catalogo/comparar',
+  compararFichas: (a: string, b: string) => `/catalogo/comparar?a=${encodeURIComponent(a)}&b=${encodeURIComponent(b)}`,
   estadisticas: '/estadisticas',
   estadisticasFrecuencias: '/estadisticas/frecuencias',
   graficos: '/graficos',
