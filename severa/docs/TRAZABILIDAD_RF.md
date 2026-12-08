@@ -57,7 +57,7 @@ Backend nombra el caso de uso o servicio principal; test es el archivo de prueba
 | RF-47 | Cálculo de la Desviación Estándar | Must | `CalcularResumenEstadistico` | Estadísticas › Resumen | `CalcularResumenEstadistico.test.ts` | cumple |  |
 | RF-48 | Cálculo del Coeficiente de Variación | Must | `CalcularResumenEstadistico` | Estadísticas › Resumen | `CalcularResumenEstadistico.test.ts` | cumple |  |
 | RF-49 | Resumen Estadístico Consolidado | Must | `CalcularResumenEstadistico` | Estadísticas › Resumen | `CalcularResumenEstadistico.test.ts` | cumple |  |
-| RF-50 | Cálculo de Media Geométrica y Armónica | Should | `CalcularResumenEstadistico` | — | `CalcularResumenEstadistico.test.ts` | parcial | El backend calcula media geométrica y armónica; ninguna pantalla las muestra. |
+| RF-50 | Cálculo de Media Geométrica y Armónica | Should | `CalcularResumenEstadistico` | Estadísticas › Resumen / Análisis de Datos › Univariado | `ResumenEstadisticoPage.test.tsx` | cumple |  |
 | RF-51 | Generación de Histograma de la Variable Principal | Must | `GenerarGrafico` | Gráficos | `GenerarGrafico.test.ts` | cumple |  |
 | RF-52 | Gráfico de Barras por Categoría | Must | `GenerarGrafico` | Gráficos | `GenerarGrafico.test.ts` | cumple |  |
 | RF-53 | Gráfico de Pastel por Categoría | Should | `GenerarGrafico` | Gráficos | `GenerarGrafico.test.ts` | cumple |  |
@@ -72,15 +72,15 @@ Backend nombra el caso de uso o servicio principal; test es el archivo de prueba
 | RF-62 | Comparación de Promedios por Variable de Agrupación | Must | `CompararPorTipoAcceso` | Comparación | `CompararPorTipoAcceso.test.ts` | cumple |  |
 | RF-63 | Comparación de Dispersión por Variable de Agrupación | Should | `CompararPorCategoria` | Comparación | `CompararPorCategoria.test.ts` | cumple |  |
 | RF-64 | Agrupación por Variable Categórica | Must | `CompararPorCategoria` | Comparación | `CompararPorCategoria.test.ts` | cumple |  |
-| RF-65 | Agrupación por Variable Categórica Secundaria | Must | `CompararPorCategoriasCruzadas` | — | `CompararPorCategoriasCruzadas.test.ts` | parcial | GET /comparacion/cruzada sin pantalla. |
+| RF-65 | Agrupación por Variable Categórica Secundaria | Must | `CompararPorCategoriasCruzadas` | Comparación › Por dos categorías | `CompararPorCategoriasCruzadas.test.ts` | cumple |  |
 | RF-66 | Visualización de Diferencia de Medias | Should | `CompararPorTipoDeVulnerabilidad` | Comparación | `CompararPorTipoDeVulnerabilidad.test.ts` | cumple |  |
 | RF-67 | Tabla Comparativa por Categoría | Should | `CompararPorCategoria` | Comparación | `CompararPorCategoria.test.ts` | cumple |  |
 | RF-68 | Resaltado de la Categoría con Mayor Promedio | Could | — | — | — | no | No se resalta la categoría con mayor promedio. |
 | RF-69 | Clasificación por Criterio de Priorización Configurable | Must | `ClasificarRiesgo` | Priorización / Perfil › Escala | `ClasificarRiesgo.test.ts` | cumple | Catálogo. El genérico va en RF-139. |
 | RF-70 | Ranking de Urgencia de Atención | Must | `GenerarRankingUrgencia` | Priorización | `GenerarRankingUrgencia.test.ts` | cumple | Catálogo. El genérico va en RF-139. |
 | RF-71 | Estimación de Plazo Recomendado de Atención | Must | `MotorDePriorizacion` | Priorización / Perfil › Escala | `MotorDePriorizacion.test.ts` | cumple |  |
-| RF-72 | Relación entre el Criterio de Clasificación y el Tiempo Real de Atención | Should | `MotorDePriorizacion` | — | `MotorDePriorizacion.test.ts` | parcial | El ranking devuelve la relación plazo recomendado / tiempo real; la pantalla no la muestra. |
-| RF-73 | Propuesta de Priorización Basada en Estadística | Must | `GenerarRankingUrgencia` | Priorización | `GenerarRankingUrgencia.test.ts` | parcial | La pantalla no explica el orden dentro de cada nivel (70 % CVSS, 30 % días). |
+| RF-72 | Relación entre el Criterio de Clasificación y el Tiempo Real de Atención | Should | `MotorDePriorizacion` | Priorización (columna "Plazo frente al tiempo real") | `RankingPage.test.tsx` | cumple |  |
+| RF-73 | Propuesta de Priorización Basada en Estadística | Must | `GenerarRankingUrgencia` | Priorización (Cómo se ordena, pesos de consulta) | `GenerarRankingUrgencia.test.ts` | cumple |  |
 | RF-74 | Marcado de Registro en Proceso de Atención | Should | `MarcarEnProcesoDeRemediacion` | Priorización | `MarcarEnProcesoDeRemediacion.test.ts` | cumple |  |
 | RF-75 | Marcado de Registro como Atendido | Must | `MarcarComoRemediada` | Priorización | `MarcarComoRemediada.test.ts` | cumple |  |
 | RF-76 | Alerta de Plazo de Atención Excedido | Must | `EmisorDeAlertasDePlazo` | Notificaciones | `NotificarPlazosProximosAVencer.test.ts` | cumple |  |
@@ -106,7 +106,7 @@ Backend nombra el caso de uso o servicio principal; test es el archivo de prueba
 | RF-96 | Respaldo Automático de la Base de Datos | Must | — | — | — | cumple | scripts/backup.sh y workflow backup.yml; no requiere pantalla. |
 | RF-97 | Verificación de Integridad de Datos Importados | Must | `LectorExcelDataset` | Importar dataset | `LectorExcelDataset.test.ts` | cumple |  |
 | RF-98 | Cumplimiento de Protección de Datos Personales | Must | `EliminarCuenta` | Perfil | `EliminarCuenta.test.ts` | parcial | Ley 29733: falta poder cancelar la cuenta desde la interfaz (RF-15). |
-| RF-99 | Notificación de Registro Crítico Nuevo | Must | `ConfigurarUmbralCritico` | Notificaciones | `ConfigurarUmbralCritico.test.ts` | parcial | La alerta funciona; el umbral propio no tiene pantalla. |
+| RF-99 | Notificación de Registro Crítico Nuevo | Must | `ConfigurarUmbralCritico` | Perfil › Alerta de vulnerabilidad crítica nueva | `ConfigurarUmbralCritico.test.ts` | cumple |  |
 | RF-100 | Notificación de Vencimiento de Plazo | Must | `NotificarPlazosProximosAVencer` | Notificaciones | `NotificarPlazosProximosAVencer.test.ts` | cumple |  |
 | RF-101 | Notificación de Informe Generado | Should | `GenerarInformeConAuditoria` | Notificaciones | `GenerarInformeConAuditoria.test.ts` | cumple |  |
 | RF-102 | Notificación de Actualización desde un Conector Externo (opcional) | Could | `SincronizarConApiNvd` | — | `SincronizarConApiNvd.test.ts` | bloqueado |  |
@@ -142,10 +142,10 @@ Backend nombra el caso de uso o servicio principal; test es el archivo de prueba
 | RF-132 | Exportación de Informe en HTML | Should | `GenerarInformeDataset` | Informes / Análisis de Datos | `GenerarInformeDataset.test.ts` | cumple |  |
 | RF-133 | Exportación de Informe en LaTeX | Could | `GenerarInformeDataset` | Informes / Análisis de Datos | `GenerarInformeDataset.test.ts` | cumple |  |
 | RF-134 | Adaptación del Vocabulario del Informe al Dominio del Dataset | Must | `VocabularioDeDominioGenerico` | Informes / Análisis de Datos | `VocabularioDeDominioGenerico.test.ts` | cumple |  |
-| RF-135 | Verificación de Integridad del Dataset Original | Must | `VerificarIntegridadDataset` | — | `VerificarIntegridadDataset.test.ts` | parcial | POST /verificar-integridad sin pantalla (el hash se calcula al subir). |
+| RF-135 | Verificación de Integridad del Dataset Original | Must | `VerificarIntegridadDataset` | Análisis de Datos › Versiones › Integridad del original | `VerificarIntegridadDataset.test.ts` | cumple |  |
 | RF-136 | Versionado de Datasets Procesados | Must | `ListarVersionesDeDataset` | Análisis de Datos › Versiones | `VersionesDeDataset.test.ts` | cumple |  |
 | RF-137 | Protección contra Sobrescritura del Dataset Original | Must | `AplicarLimpiezaDeDataset` | Análisis de Datos › Versiones | `VersionesDeDataset.test.ts` | cumple |  |
 | RF-138 | Bitácora de Auditoría de Operaciones sobre Datasets | Must | `ConsultarBitacoraDeDataset` | Análisis de Datos › Versiones | `LimpiezaDeDataset.test.ts` | cumple |  |
 | RF-139 | Configuración del Criterio de Clasificación y Priorización | Must | `ConfigurarCriterioDeClasificacion` | Perfil › Escala (solo catálogo) | `ConfigurarCriterioDeClasificacion.test.ts` | parcial | Genérico: el criterio se guarda pero nada lo usa y no tiene pantalla. |
 
-**Resumen:** 112 cumplen, 16 parciales, 2 no (ambos Could), 9 bloqueados.
+**Resumen:** 118 cumplen, 10 parciales, 2 no (ambos Could), 9 bloqueados.

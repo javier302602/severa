@@ -1,5 +1,5 @@
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { perfilService, type DatosEdicionPerfil } from '../api/perfilService';
+import { perfilService, type DatosEdicionPerfil, type UmbralCritico } from '../api/perfilService';
 import { useAuth } from './useAuth';
 
 const CLAVE_PERFIL = ['perfil'] as const;
@@ -43,4 +43,21 @@ export function useHistorialDeAnalisis(pagina = 0) {
 // analista lo pide, no hay nada que mantener al día en pantalla.
 export function useExportarHistorial() {
   return useMutation({ mutationFn: () => perfilService.exportarHistorial() });
+}
+
+// RF-99. Depende también de la escala (el corte de Crítico): ver
+// useEscalaDeClasificacion.
+export const CLAVE_UMBRAL_CRITICO = ['umbral-critico'] as const;
+
+export function useUmbralCritico() {
+  return useQuery({ queryKey: CLAVE_UMBRAL_CRITICO, queryFn: perfilService.obtenerUmbralCritico });
+}
+
+// null: volver al corte de Crítico de la escala.
+export function useGuardarUmbralCritico() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (umbral: UmbralCritico | null) => (umbral ? perfilService.guardarUmbralCritico(umbral) : perfilService.quitarUmbralCritico()),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: CLAVE_UMBRAL_CRITICO })
+  });
 }

@@ -1,4 +1,5 @@
-import { useBitacoraDeDataset, useExportarDataset, useVersionesDeDataset } from '../../hooks/useAnalisisDatos';
+import { useState } from 'react';
+import { useBitacoraDeDataset, useExportarDataset, useVerificarIntegridad, useVersionesDeDataset } from '../../hooks/useAnalisisDatos';
 import { Spinner } from '../../components/ui/Spinner';
 import { EstadoVacio } from '../../components/ui/EstadoVacio';
 import { MensajeError } from '../../components/ui/MensajeError';
@@ -52,6 +53,70 @@ function detalleDeLaEntrada(entrada: EntradaDeBitacora): string {
   return entrada.metodo;
 }
 
+// RF-135: el analista vuelve a subir el archivo que tiene y se compara con el
+// valor de verificación (SHA-256) que se guardó al cargar el original.
+function VerificarIntegridad({ datasetOriginalId }: { datasetOriginalId: string }) {
+  const [archivo, setArchivo] = useState<File | null>(null);
+  const verificar = useVerificarIntegridad();
+  const resultado = verificar.data;
+
+  return (
+    <section className="space-y-2" aria-labelledby="titulo-integridad">
+      <h3 id="titulo-integridad" className="text-sm font-semibold text-slate-900 dark:text-slate-100">
+        Integridad del original
+      </h3>
+      <p className="text-xs text-slate-500 dark:text-slate-400">
+        Al cargar el dataset guardamos su valor de verificación (SHA-256). Subí el archivo que tenés y te decimos si es idéntico al
+        original: el sistema nunca lo modifica, las limpiezas van a versiones nuevas.
+      </p>
+      <div className="flex flex-wrap items-center gap-2">
+        <label className="text-sm text-slate-700 dark:text-slate-300">
+          <span className="sr-only">Archivo a comparar con el original</span>
+          <input
+            type="file"
+            accept=".xlsx,.xls,.csv,.tsv,.json"
+            aria-label="Archivo a comparar con el original"
+            onChange={(evento) => {
+              verificar.reset();
+              setArchivo(evento.target.files?.[0] ?? null);
+            }}
+            className="text-sm"
+          />
+        </label>
+        <button
+          type="button"
+          className={CLASE_BOTON_SECUNDARIO}
+          disabled={!archivo || verificar.isPending}
+          onClick={() => archivo && verificar.mutate({ datasetId: datasetOriginalId, archivo })}
+        >
+          {verificar.isPending ? 'Verificando…' : 'Verificar integridad'}
+        </button>
+      </div>
+      {verificar.isError && <MensajeError mensaje={mensajeDeError(verificar.error)} />}
+      {resultado && (
+        <p
+          role="status"
+          className={`rounded-md border px-4 py-3 text-sm ${
+            resultado.coincide
+              ? 'border-emerald-200 bg-emerald-50 text-emerald-700 dark:border-emerald-900/50 dark:bg-emerald-950/40 dark:text-emerald-300'
+              : 'border-amber-200 bg-amber-50 text-amber-800 dark:border-amber-900/50 dark:bg-amber-950/40 dark:text-amber-300'
+          }`}
+        >
+          {resultado.coincide
+            ? 'Es idéntico al original que cargaste: no cambió nada.'
+            : resultado.hashOriginal === null
+              ? 'Este dataset se cargó antes de que se guardara su valor de verificación: no se puede comprobar.'
+              : 'No coincide con el original que cargaste: es otro archivo o fue modificado.'}
+          <span className="mt-1 block break-all text-xs opacity-80">
+            Archivo subido: {resultado.hashActual}
+            {resultado.hashOriginal && ` · Original: ${resultado.hashOriginal}`}
+          </span>
+        </p>
+      )}
+    </section>
+  );
+}
+
 interface Props {
   // El dataset abierto: sirve el id del original o el de cualquier versión.
   datasetId: string;
@@ -67,6 +132,7 @@ export function VersionesSeccion({ datasetId, nombreArchivo, abriendo, onAbrir }
   const versiones = useVersionesDeDataset(datasetId);
   const bitacora = useBitacoraDeDataset(datasetId);
   const exportar = useExportarDataset();
+  const original = versiones.data?.find((version) => version.esOriginal);
 
   const onExportar = (version: ResumenDeVersion) => {
     const base = nombreArchivo.replace(/\.[^.]+$/, '');
@@ -145,6 +211,8 @@ export function VersionesSeccion({ datasetId, nombreArchivo, abriendo, onAbrir }
           borra las posteriores.
         </p>
       </section>
+
+      {original && <VerificarIntegridad datasetOriginalId={original.datasetId} />}
 
       <section className="space-y-2">
         <h3 className="text-sm font-semibold text-slate-900 dark:text-slate-100">Bitácora</h3>

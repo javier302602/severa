@@ -12,6 +12,9 @@ export interface ResumenEstadistico {
   varianza: number;
   desviacionEstandar: number;
   coeficienteVariacion: number;
+  // RF-50: null si algún valor es 0 o negativo (no están definidas).
+  mediaGeometrica: number | null;
+  mediaArmonica: number | null;
 }
 
 export interface FilaFrecuenciaAgrupada {

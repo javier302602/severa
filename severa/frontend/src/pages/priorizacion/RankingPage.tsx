@@ -1,7 +1,7 @@
-import { useState } from 'react';
+import { useState, type FormEvent } from 'react';
 import { Link } from 'react-router-dom';
 import { useMarcarEstado, useRanking } from '../../hooks/usePriorizacion';
-import type { NivelDeRiesgo } from '../../api/priorizacionService';
+import { type NivelDeRiesgo, type PesosDelRanking, type RelacionPlazoReal } from '../../api/priorizacionService';
 import { RotuloEscala } from '../../components/ui/RotuloEscala';
 import { BadgeNivelRiesgo } from '../../components/ui/BadgeNivelRiesgo';
 import { BadgeEstadoRemediacion } from '../../components/ui/BadgeEstadoRemediacion';
@@ -32,6 +32,106 @@ function claseDePestana(activa: boolean): string {
 // nivel tiene miles de filas.
 const TAMANO_TANDA = 200;
 
+// RF-73: los de por defecto del backend (MotorDePriorizacion.ts).
+const PESOS_POR_DEFECTO: PesosDelRanking = { pesoCriterio: 0.7, pesoUrgencia: 0.3 };
+
+function porcentaje(peso: number, total: number): string {
+  return `${Math.round((peso / total) * 100)} %`;
+}
+
+// RF-73: cómo se ordena dentro de cada nivel (MotorDePriorizacion.ts) y con
+// qué pesos. Los pesos son de consulta: cambian el orden en pantalla, no se
+// guardan.
+function OrdenDentroDelNivel({ pesos, onAplicar }: { pesos: PesosDelRanking; onAplicar: (pesos: PesosDelRanking) => void }) {
+  const [criterio, setCriterio] = useState(String(pesos.pesoCriterio));
+  const [urgencia, setUrgencia] = useState(String(pesos.pesoUrgencia));
+  const pc = Number(criterio.replace(',', '.'));
+  const pu = Number(urgencia.replace(',', '.'));
+  const error =
+    criterio.trim() === '' || urgencia.trim() === '' || !Number.isFinite(pc) || !Number.isFinite(pu) || pc < 0 || pu < 0
+      ? 'Los pesos son números de 0 en adelante.'
+      : pc + pu === 0
+        ? 'Al menos uno de los dos pesos tiene que ser mayor que 0.'
+        : null;
+  const total = pesos.pesoCriterio + pesos.pesoUrgencia;
+  const sonLosDeDefecto = pesos.pesoCriterio === PESOS_POR_DEFECTO.pesoCriterio && pesos.pesoUrgencia === PESOS_POR_DEFECTO.pesoUrgencia;
+
+  const onSubmit = (evento: FormEvent) => {
+    evento.preventDefault();
+    if (!error) onAplicar({ pesoCriterio: pc, pesoUrgencia: pu });
+  };
+
+  return (
+    <section aria-labelledby="titulo-orden" className="space-y-2 rounded-lg border border-slate-200 bg-white p-4 text-sm shadow-sm dark:border-slate-700 dark:bg-slate-800">
+      <h2 id="titulo-orden" className="font-semibold text-slate-900 dark:text-slate-100">
+        Cómo se ordena
+      </h2>
+      <p className="text-slate-600 dark:text-slate-400" data-testid="explicacion-del-orden">
+        Primero va el nivel de riesgo: una vulnerabilidad Crítica siempre queda antes que una Alta. Dentro de cada nivel, el orden
+        combina el CVSS ({porcentaje(pesos.pesoCriterio, total)}) y los días para parche ({porcentaje(pesos.pesoUrgencia, total)}):
+        para cada una se mide cuánto se aparta su CVSS, y cuánto se apartan sus días, del promedio de su nivel (en desvíos estándar), y
+        se suman con esos pesos. Más CVSS y más días para parche la suben. Si dos quedan iguales, va primero la de CVSS más alto y
+        después la de más días.
+      </p>
+      <form onSubmit={onSubmit} className="flex flex-wrap items-end gap-3" noValidate>
+        <label className="block text-slate-700 dark:text-slate-300">
+          <span className="mb-1 block font-medium">Peso del CVSS</span>
+          <input type="number" step="0.1" min="0" value={criterio} onChange={(e) => setCriterio(e.target.value)} className="campo-formulario w-28" />
+        </label>
+        <label className="block text-slate-700 dark:text-slate-300">
+          <span className="mb-1 block font-medium">Peso de los días para parche</span>
+          <input type="number" step="0.1" min="0" value={urgencia} onChange={(e) => setUrgencia(e.target.value)} className="campo-formulario w-28" />
+        </label>
+        <button
+          type="submit"
+          disabled={error !== null}
+          className="rounded-md bg-slate-900 px-3 py-2 text-sm font-medium text-white hover:bg-slate-800 disabled:opacity-50 dark:bg-slate-200 dark:text-slate-900 dark:hover:bg-slate-300"
+        >
+          Aplicar pesos
+        </button>
+        {!sonLosDeDefecto && (
+          <button
+            type="button"
+            onClick={() => {
+              setCriterio(String(PESOS_POR_DEFECTO.pesoCriterio));
+              setUrgencia(String(PESOS_POR_DEFECTO.pesoUrgencia));
+              onAplicar(PESOS_POR_DEFECTO);
+            }}
+            className="rounded-md bg-white px-3 py-2 text-sm text-slate-700 ring-1 ring-slate-300 hover:bg-slate-50 dark:bg-slate-800 dark:text-slate-300 dark:ring-slate-600 dark:hover:bg-slate-700"
+          >
+            Volver a 70 % / 30 %
+          </button>
+        )}
+      </form>
+      {error && (
+        <p className="text-red-600 dark:text-red-400" role="alert">
+          {error}
+        </p>
+      )}
+      <p className="text-xs text-slate-500 dark:text-slate-400">Los pesos cambian solo el orden que ves; no se guardan.</p>
+    </section>
+  );
+}
+
+// RF-72: plazo recomendado frente al tiempo real que tomó (Días para Parche).
+function PlazoFrenteAlReal({ relacion }: { relacion?: RelacionPlazoReal }) {
+  if (!relacion || !relacion.aplicable) {
+    return (
+      <span className="text-slate-500 dark:text-slate-400" title={relacion && !relacion.aplicable ? relacion.motivo : undefined}>
+        Sin dato
+      </span>
+    );
+  }
+  const { diferenciaDias, cumplioPlazo } = relacion;
+  return (
+    <span className={cumplioPlazo ? 'text-emerald-700 dark:text-emerald-300' : 'text-red-700 dark:text-red-300'}>
+      {cumplioPlazo
+        ? `Dentro del plazo (${diferenciaDias === 0 ? 'justo' : `${-diferenciaDias} días antes`})`
+        : `Excedió el plazo por ${diferenciaDias} días`}
+    </span>
+  );
+}
+
 // M-09 (RF-69 a RF-76). Los botones de acción respetan la transición lineal
 // del backend (Pendiente -> EnProceso -> Remediada, EstadoRemediacion.ts):
 // solo se ofrece el SIGUIENTE estado válido, nunca un salto, para no
@@ -39,7 +139,8 @@ const TAMANO_TANDA = 200;
 export function RankingPage() {
   const [nivel, setNivel] = useState<NivelDeRiesgo>('Crítico');
   const [cantidadVisible, setCantidadVisible] = useState(TAMANO_TANDA);
-  const { data, isLoading, isError, error } = useRanking(nivel);
+  const [pesos, setPesos] = useState<PesosDelRanking>(PESOS_POR_DEFECTO);
+  const { data, isLoading, isError, error } = useRanking(nivel, pesos === PESOS_POR_DEFECTO ? undefined : pesos);
   const mutacion = useMarcarEstado();
   const entradas = data?.entradas;
   const visibles = entradas?.slice(0, cantidadVisible) ?? [];
@@ -62,6 +163,16 @@ export function RankingPage() {
           </p>
         )}
       </div>
+
+      <OrdenDentroDelNivel
+        pesos={pesos}
+        onAplicar={(nuevos) => {
+          setPesos(
+            nuevos.pesoCriterio === PESOS_POR_DEFECTO.pesoCriterio && nuevos.pesoUrgencia === PESOS_POR_DEFECTO.pesoUrgencia ? PESOS_POR_DEFECTO : nuevos
+          );
+          setCantidadVisible(TAMANO_TANDA);
+        }}
+      />
 
       <div className="flex gap-2" role="tablist" aria-label="Nivel de riesgo">
         {NIVELES.map((valor) => (
@@ -107,6 +218,7 @@ export function RankingPage() {
               <th className="px-4 py-2">Nivel de riesgo</th>
               <th className="px-4 py-2">Plazo de remediación</th>
               <th className="px-4 py-2">Días para parche</th>
+              <th className="px-4 py-2">Plazo frente al tiempo real</th>
               <th className="px-4 py-2">Estado</th>
               <th className="px-4 py-2">Acción</th>
             </tr>
@@ -129,6 +241,9 @@ export function RankingPage() {
                   </td>
                   <td className="px-4 py-2">{item.plazoRecomendado} días</td>
                   <td className="px-4 py-2">{item.diasParaParche ?? '—'}</td>
+                  <td className="px-4 py-2">
+                    <PlazoFrenteAlReal relacion={item.relacionPlazoReal} />
+                  </td>
                   <td className="px-4 py-2">
                     <BadgeEstadoRemediacion estado={item.estado} />
                   </td>

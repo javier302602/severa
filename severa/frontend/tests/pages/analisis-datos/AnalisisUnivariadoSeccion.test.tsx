@@ -24,6 +24,8 @@ const analisisNumerico: AnalisisUnivariado = {
   varianza: 10,
   desviacionEstandar: 3.16,
   coeficienteVariacion: 3.16,
+  mediaGeometrica: 72.4512,
+  mediaArmonica: 48.1234,
   distribucion: [{ intervalo: '10-200', limiteInferior: 10, limiteSuperior: 200, marcaDeClase: 105, frecuenciaAbsoluta: 5, frecuenciaRelativa: 1, frecuenciaRelativaPorcentaje: 100, frecuenciaAcumulada: 5, frecuenciaRelativaAcumulada: 1 }]
 };
 
@@ -50,6 +52,14 @@ describe('AnalisisUnivariadoSeccion', () => {
 
     await waitFor(() => expect(analisisDatosService.obtenerAnalisisUnivariado).toHaveBeenCalledWith('sesion-1', 'Precio'));
     expect(await screen.findByText('10-200')).toBeInTheDocument();
+  });
+
+  test('RF-50: muestra la media geométrica y la armónica de la variable', async () => {
+    vi.mocked(analisisDatosService.obtenerAnalisisUnivariado).mockResolvedValue(analisisNumerico);
+
+    render(<AnalisisUnivariadoSeccion sesionId="sesion-1" columnas={columnas} onReiniciar={vi.fn()} />, { wrapper: EnvoltorioQuery });
+
+    expect(await screen.findByText(/Media geométrica: 72.4512 — Media armónica: 48.1234/)).toBeInTheDocument();
   });
 
   test('cambiar la columna en el selector pide el análisis de la nueva columna y muestra la vista categórica', async () => {

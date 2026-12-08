@@ -2,7 +2,7 @@ import { describe, test, expect, vi, afterEach } from 'vitest';
 import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { ComparacionPage } from '../../../src/pages/comparacion/ComparacionPage';
-import { comparacionService } from '../../../src/api/comparacionService';
+import { comparacionService, type CeldaCruzada } from '../../../src/api/comparacionService';
 import { escalaService } from '../../../src/api/escalaService';
 import { EnvoltorioQueryConRutas } from '../../testUtils';
 
@@ -12,7 +12,8 @@ vi.mock('../../../src/api/comparacionService', () => ({
     compararTipo: vi.fn(),
     compararSoftware: vi.fn(),
     listarSoftwareDisponible: vi.fn(),
-    compararPorCategoria: vi.fn()
+    compararPorCategoria: vi.fn(),
+    compararCruzada: vi.fn()
   }
 }));
 vi.mock('../../../src/api/escalaService', () => ({
@@ -24,12 +25,13 @@ vi.mock('../../../src/api/escalaService', () => ({
 // sección lo dice, con un enlace a su configuración.
 const DESCRIPCION = 'Escala personalizada: Moderado desde 4.0, Alto desde 7.0, Crítico desde 8.5';
 
-function preparar() {
+function preparar(celdasCruzadas: CeldaCruzada[] = []) {
   const grupos = { mediaA: null, mediaB: null, diferenciaMedias: null, sdA: null, sdB: null };
   vi.mocked(comparacionService.compararAcceso).mockResolvedValue(grupos);
   vi.mocked(comparacionService.compararTipo).mockResolvedValue(grupos);
   vi.mocked(comparacionService.compararSoftware).mockResolvedValue(grupos);
   vi.mocked(comparacionService.listarSoftwareDisponible).mockResolvedValue([]);
+  vi.mocked(comparacionService.compararCruzada).mockResolvedValue(celdasCruzadas);
   vi.mocked(escalaService.obtener).mockResolvedValue({
     personalizada: true,
     cortes: { moderado: 4, alto: 7, critico: 8.5 },
@@ -78,5 +80,40 @@ describe('ComparacionPage — por categoría', () => {
     expect(await within(seccion).findByText('Remoto')).toBeInTheDocument();
     expect(comparacionService.compararPorCategoria).toHaveBeenLastCalledWith('tipoAcceso', 'cvssScore');
     expect(within(seccion).queryByRole('link', { name: DESCRIPCION })).not.toBeInTheDocument();
+  });
+});
+
+// RF-65 (M-08): agrupar por dos variables categóricas a la vez.
+describe('ComparacionPage — por dos categorías (RF-65)', () => {
+  afterEach(() => vi.clearAllMocks());
+
+  test('pide el cruce con las variables elegidas y muestra cada combinación', async () => {
+    preparar([
+      { categoriaA: 'Local', categoriaB: 'Nginx', media: 5.5, desviacionEstandar: 0.71, cantidad: 2 },
+      { categoriaA: 'Remoto', categoriaB: 'Apache', media: 9.8, desviacionEstandar: null, cantidad: 1 }
+    ]);
+
+    const seccion = screen.getByRole('heading', { name: 'Por dos categorías' }).closest('section') as HTMLElement;
+    expect(comparacionService.compararCruzada).toHaveBeenCalledWith('tipoAcceso', 'software', 'cvssScore');
+    const filas = await within(seccion).findAllByRole('row');
+    expect(filas.map((f) => f.textContent)).toEqual([
+      'Tipo de accesoSoftwareCantidadMedia de CVSSDesv. estándar',
+      'LocalNginx25.500.71',
+      'RemotoApache19.80N/A'
+    ]);
+
+    await userEvent.setup().selectOptions(within(seccion).getByLabelText('Comparar'), 'diasParaParche');
+    expect(comparacionService.compararCruzada).toHaveBeenLastCalledWith('tipoAcceso', 'software', 'diasParaParche');
+  });
+
+  test('con la misma variable dos veces avisa y no pide nada', async () => {
+    preparar();
+    const seccion = screen.getByRole('heading', { name: 'Por dos categorías' }).closest('section') as HTMLElement;
+    vi.mocked(comparacionService.compararCruzada).mockClear();
+
+    await userEvent.setup().selectOptions(within(seccion).getByLabelText('Segunda variable'), 'tipoAcceso');
+
+    expect(within(seccion).getByRole('alert')).toHaveTextContent('Elegí dos variables distintas.');
+    expect(comparacionService.compararCruzada).not.toHaveBeenCalled();
   });
 });

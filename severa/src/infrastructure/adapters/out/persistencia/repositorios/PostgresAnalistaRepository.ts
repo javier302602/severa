@@ -44,7 +44,7 @@ export class PostgresAnalistaRepository implements AnalistaRepository {
 
   // RF-99 (M-13, retoma): UPDATE acotado, sin pasar por guardar() — mismo
   // criterio que actualizarCriterioClasificacion (M-09).
-  async actualizarUmbralCritico(analistaId: string, variable: VariableNumericaVulnerabilidad, valor: number): Promise<void> {
+  async actualizarUmbralCritico(analistaId: string, variable: VariableNumericaVulnerabilidad | null, valor: number | null): Promise<void> {
     await this.pool.query('UPDATE analistas SET variable_umbral_critico = $1, valor_umbral_critico = $2 WHERE id = $3', [
       variable,
       valor,

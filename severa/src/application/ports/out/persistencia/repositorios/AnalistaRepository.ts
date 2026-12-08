@@ -14,7 +14,8 @@ export interface AnalistaRepository {
   // RF-99 (M-13, retoma): UPDATE acotado a estas dos columnas — mismo
   // criterio que DatasetGenericoRepository.actualizarCriterioClasificacion
   // (M-09), no un guardar() genérico que reescriba todo el analista.
-  actualizarUmbralCritico(analistaId: string, variable: VariableNumericaVulnerabilidad, valor: number): Promise<void>;
+  // Con null y null lo quita (vuelve al corte de Crítico de la escala).
+  actualizarUmbralCritico(analistaId: string, variable: VariableNumericaVulnerabilidad | null, valor: number | null): Promise<void>;
   // null cuando el analista no configuró nada (columnas NULL) — el llamador
   // resuelve el default (cvssScore, 9.0) en DetectorDeEventosNotificables.ts,
   // no acá.

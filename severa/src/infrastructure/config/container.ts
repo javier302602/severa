@@ -592,7 +592,7 @@ export const container = {
   // preferencias propias, mismo criterio que editarPerfilUseCase en cuanto a
   // "acción sobre uno mismo", pero no está en el alcance de RF-94 (auditoría
   // de vulnerabilidades) ni RF-16 (notificación de cambio de perfil).
-  configurarUmbralCriticoUseCase: new ConfigurarUmbralCritico(analistaRepository),
+  configurarUmbralCriticoUseCase: new ConfigurarUmbralCritico(analistaRepository, escalaDeClasificacionRepository),
   // RF-100 (M-13, retoma): expuesto en el container para que server.ts lo
   // registre en el cron al arrancar (ver más abajo) — no tiene ruta HTTP,
   // es exclusivamente disparado por ProgramadorDeTareas.

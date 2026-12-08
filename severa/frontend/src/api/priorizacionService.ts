@@ -14,6 +14,20 @@ export interface EntradaRanking {
   plazoRecomendado: number;
   diasParaParche: number | null;
   estado: EstadoRemediacion;
+  // RF-72: plazo recomendado frente al tiempo real (Días para Parche), si el
+  // registro lo trae.
+  relacionPlazoReal?: RelacionPlazoReal;
+}
+
+export type RelacionPlazoReal =
+  | { aplicable: true; plazoRecomendado: number; diasReales: number; diferenciaDias: number; cumplioPlazo: boolean }
+  | { aplicable: false; motivo: string };
+
+// RF-73: pesos del criterio (CVSS) y de la urgencia (días para parche) dentro
+// de cada nivel.
+export interface PesosDelRanking {
+  pesoCriterio: number;
+  pesoUrgencia: number;
 }
 
 // RF-28 / RF-69 y RF-71: el ranking dice con qué escala se armaron sus
@@ -42,8 +56,9 @@ export const priorizacionService = {
   // nivel ("carga por etapas", 2026-07-19): un nivel de riesgo por vez; el
   // backend lo resuelve con la escala del analista (rango de CVSS). Sin nivel,
   // el ranking completo del catálogo.
-  obtenerRanking: (nivel?: NivelDeRiesgo): Promise<RankingDeUrgencia> =>
-    httpClient.get('/priorizacion/ranking', nivel ? { nivel } : undefined),
+  // RF-73: pesos solo de consulta (no se guardan).
+  obtenerRanking: (nivel?: NivelDeRiesgo, pesos?: PesosDelRanking): Promise<RankingDeUrgencia> =>
+    httpClient.get('/priorizacion/ranking', nivel || pesos ? { nivel, ...pesos } : undefined),
   // Transición lineal Pendiente -> EnProceso -> Remediada (EstadoRemediacion.ts,
   // backend): pedir un salto inválido responde 409, no 400.
   marcarEstado: (cve: string, estado: 'EnProceso' | 'Remediada'): Promise<ResultadoCambioEstado> =>

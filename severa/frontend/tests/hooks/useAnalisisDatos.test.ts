@@ -76,6 +76,8 @@ describe('useAnalisisDatos', () => {
       varianza: null,
       desviacionEstandar: null,
       coeficienteVariacion: null,
+      mediaGeometrica: 1,
+      mediaArmonica: 1,
       distribucion: []
     });
 

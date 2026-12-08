@@ -345,6 +345,9 @@ export interface AnalisisUnivariadoNumerico {
   varianza: number | null;
   desviacionEstandar: number | null;
   coeficienteVariacion: number | null;
+  // RF-50: null si algún valor es 0 o negativo.
+  mediaGeometrica: number | null;
+  mediaArmonica: number | null;
   distribucion: TablaFrecuencia[];
 }
 
@@ -482,6 +485,14 @@ export interface ResultadoDeAplicacionDePlantilla extends DatosDeLaAplicacion {
   diagnostico: DiagnosticoDeCalidad;
 }
 
+// RF-135 (contrato de AnalisisDatasetAnalizarController.ts). hashOriginal
+// null: el dataset se cargó antes de que se guardara el valor de verificación.
+export interface ResultadoVerificacionIntegridad {
+  coincide: boolean;
+  hashActual: string;
+  hashOriginal: string | null;
+}
+
 export const analisisDatosService = {
   analizar: (archivo: File): Promise<DiagnosticoDataset> => {
     const formData = new FormData();
@@ -530,6 +541,13 @@ export const analisisDatosService = {
   abrirDataset: (datasetId: string): Promise<DatasetAbierto> => httpClient.post(`/analisis-datos/${datasetId}/abrir`),
   obtenerBitacora: (datasetId: string): Promise<EntradaDeBitacora[]> => httpClient.get(`/analisis-datos/${datasetId}/bitacora`),
   exportarDataset: (datasetId: string): Promise<Blob> => httpClient.get(`/analisis-datos/${datasetId}/exportar`),
+  // RF-135: compara el archivo que sube el analista con el valor de
+  // verificación (SHA-256) guardado al cargar el original.
+  verificarIntegridad: (datasetId: string, archivo: File): Promise<ResultadoVerificacionIntegridad> => {
+    const formData = new FormData();
+    formData.append('archivo', archivo);
+    return httpClient.postForm(`/analisis-datos/${datasetId}/verificar-integridad`, formData);
+  },
 
   // RF-22 (M-03): series de cargas. Restaurar una carga anterior es abrirla
   // (abrirDataset).

@@ -8,7 +8,7 @@ export const CLAVE_ESCALA = ['escala-clasificacion'] as const;
 // a pedir. Catálogo y búsqueda
 // (['catalogo', …]), gráficos, comparación, ranking, estadísticas
 // (la interpretación nombra el nivel promedio) e informes.
-const CLAVES_QUE_DEPENDEN_DE_LA_ESCALA = [['catalogo'], ['graficos'], ['comparacion'], ['priorizacion'], ['estadisticas'], ['informes']];
+const CLAVES_QUE_DEPENDEN_DE_LA_ESCALA = [['catalogo'], ['graficos'], ['comparacion'], ['priorizacion'], ['estadisticas'], ['informes'], ['umbral-critico']];
 
 function alCambiarLaEscala(queryClient: QueryClient, escala: EscalaDeClasificacion) {
   queryClient.setQueryData(CLAVE_ESCALA, escala);

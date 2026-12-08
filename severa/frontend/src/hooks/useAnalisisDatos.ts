@@ -255,3 +255,10 @@ export function useAplicarPlantilla(sesionId: string) {
     }
   });
 }
+
+// RF-135: comprobar que el archivo original no cambió.
+export function useVerificarIntegridad() {
+  return useMutation({
+    mutationFn: ({ datasetId, archivo }: { datasetId: string; archivo: File }) => analisisDatosService.verificarIntegridad(datasetId, archivo)
+  });
+}

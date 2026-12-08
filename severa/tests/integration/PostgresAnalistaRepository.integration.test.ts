@@ -54,6 +54,14 @@ describe('PostgresAnalistaRepository — integración real (RF-99/RF-100, M-13 r
     expect(analista?.correo.valor).toBe('umbral-critico-integration-a@severa.local');
   });
 
+  test('con null y null se quita el umbral propio (RF-99: volver al corte de la escala)', async () => {
+    await repository.actualizarUmbralCritico(ANALISTA_A, 'cvssScore', 7.5);
+
+    await repository.actualizarUmbralCritico(ANALISTA_A, null, null);
+
+    expect(await repository.obtenerUmbralCritico(ANALISTA_A)).toBeNull();
+  });
+
   test('el umbral configurado para un analista no afecta al de otro', async () => {
     await repository.actualizarUmbralCritico(ANALISTA_A, 'cvssScore', 7.5);
 

@@ -9,6 +9,7 @@ import { MensajeError } from '../../components/ui/MensajeError';
 import { mensajeDeError } from '../../utils/mensajeDeError';
 import { RUTAS } from '../../routes/paths';
 import { EscalaDeClasificacionSeccion } from './EscalaDeClasificacionSeccion';
+import { UmbralCriticoSeccion } from './UmbralCriticoSeccion';
 
 const ETIQUETA_ROL: Record<string, string> = {
   analista: 'Analista',
@@ -106,6 +107,9 @@ export function PerfilPage() {
 
       {/* RF-28 / RF-69: los rótulos "Escala: …" de las pantallas llevan acá. */}
       <EscalaDeClasificacionSeccion />
+
+      {/* RF-99 */}
+      <UmbralCriticoSeccion />
 
       <p className="text-sm text-slate-600 dark:text-slate-400">
         Los análisis que hiciste, con su fecha y su dataset, están en tu{' '}

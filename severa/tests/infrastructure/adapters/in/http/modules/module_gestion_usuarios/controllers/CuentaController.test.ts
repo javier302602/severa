@@ -47,8 +47,9 @@ jest.mock('../../../../../../../../src/infrastructure/config/container', () => {
     eliminar: jest.fn(async (id: string) => {
       analistasPorId.delete(id);
     }),
-    actualizarUmbralCritico: jest.fn(async (analistaId: string, variable: UmbralCriticoPersistido['variable'], valor: number) => {
-      umbralesCriticos.set(analistaId, { variable, valor });
+    actualizarUmbralCritico: jest.fn(async (analistaId: string, variable: UmbralCriticoPersistido["variable"] | null, valor: number | null) => {
+      if (variable === null || valor === null) umbralesCriticos.delete(analistaId);
+      else umbralesCriticos.set(analistaId, { variable, valor });
     }),
     obtenerUmbralCritico: jest.fn(async (analistaId: string) => umbralesCriticos.get(analistaId) ?? null),
     listarTodos: jest.fn(async () => Array.from(analistasPorId.values()))
@@ -75,7 +76,7 @@ jest.mock('../../../../../../../../src/infrastructure/config/container', () => {
         analistaRepository,
         auditoriaRepository
       ),
-      configurarUmbralCriticoUseCase: new ConfigurarUmbralCritico(analistaRepository),
+      configurarUmbralCriticoUseCase: new ConfigurarUmbralCritico(analistaRepository, { obtener: jest.fn().mockResolvedValue(null), guardar: jest.fn(), eliminar: jest.fn() }),
       __auditoriaRepository: auditoriaRepository,
       __analistaRepository: analistaRepository
     }
@@ -232,5 +233,34 @@ describe('PATCH /analistas/me/umbral-critico — RF-99 (M-13, retoma)', () => {
       variable: 'cvssScore',
       valor: 7.5
     });
+  });
+});
+
+describe('GET y DELETE /analistas/me/umbral-critico — RF-99 (pantalla de Perfil)', () => {
+  test('sin umbral propio, dice que se usa el corte de Crítico de la escala', async () => {
+    const conAnalista = conToken('analista', 'sin-umbral-propio');
+
+    const res = await conAnalista(conHttps(request(app).get('/analistas/me/umbral-critico')));
+
+    expect(res.status).toBe(200);
+    expect(res.body).toEqual({
+      umbralPropio: null,
+      corteDeLaEscala: 9,
+      descripcion: 'según el corte de Crítico de tu escala: CVSS desde 9.0'
+    });
+  });
+
+  test('con umbral propio lo devuelve, y DELETE vuelve al corte de la escala', async () => {
+    const conAnalista = conToken('analista', 'con-umbral-propio');
+    await conAnalista(conHttps(request(app).patch('/analistas/me/umbral-critico')).send({ variable: 'cvssScore', valor: 8 }));
+
+    const conPropio = await conAnalista(conHttps(request(app).get('/analistas/me/umbral-critico')));
+    expect(conPropio.body.umbralPropio).toEqual({ variable: 'cvssScore', valor: 8 });
+    expect(conPropio.body.descripcion).toBe('según tu umbral de alerta: CVSS desde 8.0');
+
+    const borrado = await conAnalista(conHttps(request(app).delete('/analistas/me/umbral-critico')));
+    expect(borrado.status).toBe(204);
+    const despues = await conAnalista(conHttps(request(app).get('/analistas/me/umbral-critico')));
+    expect(despues.body.umbralPropio).toBeNull();
   });
 });

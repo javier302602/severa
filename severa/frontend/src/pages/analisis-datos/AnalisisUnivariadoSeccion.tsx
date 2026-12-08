@@ -29,7 +29,9 @@ function TablaDistribucionNumerica({ analisis }: { analisis: Extract<AnalisisUni
       </div>
       <p className="text-sm text-slate-600 dark:text-slate-400">
         Desviación estándar: {analisis.desviacionEstandar?.toFixed(4) ?? 'N/D (menos de 2 valores)'} — Coef. de variación:{' '}
-        {analisis.coeficienteVariacion?.toFixed(2) ?? 'N/D'}% — {analisis.valoresFaltantes} valor(es) faltante(s) de{' '}
+        {analisis.coeficienteVariacion?.toFixed(2) ?? 'N/D'}% — Media geométrica:{' '}
+        {analisis.mediaGeometrica?.toFixed(4) ?? 'N/D (hay valores en 0 o negativos)'} — Media armónica:{' '}
+        {analisis.mediaArmonica?.toFixed(4) ?? 'N/D'} — {analisis.valoresFaltantes} valor(es) faltante(s) de{' '}
         {analisis.valoresValidos + analisis.valoresFaltantes}.
       </p>
       <div className="space-y-1">

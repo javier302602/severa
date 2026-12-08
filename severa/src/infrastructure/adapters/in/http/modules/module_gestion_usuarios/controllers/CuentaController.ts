@@ -60,3 +60,14 @@ cuentaRouter.patch('/analistas/me/umbral-critico', async (req, res) => {
   await container.configurarUmbralCriticoUseCase.ejecutar(req.analistaAutenticado!.id, variable, Number(valor));
   res.status(204).send();
 });
+
+// RF-99: la pantalla de Perfil muestra qué umbral se usa hoy y deja volver
+// al corte de Crítico de la escala.
+cuentaRouter.get('/analistas/me/umbral-critico', async (req, res) => {
+  res.json(await container.configurarUmbralCriticoUseCase.consultar(req.analistaAutenticado!.id));
+});
+
+cuentaRouter.delete('/analistas/me/umbral-critico', async (req, res) => {
+  await container.configurarUmbralCriticoUseCase.quitar(req.analistaAutenticado!.id);
+  res.status(204).send();
+});

@@ -11,7 +11,7 @@ import { descargarArchivo } from '../../../src/utils/descargarArchivo';
 import { EnvoltorioQuery } from '../../testUtils';
 
 vi.mock('../../../src/api/analisisDatosService', () => ({
-  analisisDatosService: { listarVersiones: vi.fn(), obtenerBitacora: vi.fn(), exportarDataset: vi.fn(), listarSeries: vi.fn() }
+  analisisDatosService: { listarVersiones: vi.fn(), obtenerBitacora: vi.fn(), exportarDataset: vi.fn(), listarSeries: vi.fn(), verificarIntegridad: vi.fn() }
 }));
 vi.mock('../../../src/utils/descargarArchivo', () => ({ descargarArchivo: vi.fn() }));
 
@@ -170,6 +170,40 @@ describe('VersionesSeccion', () => {
     renderizar('dataset-1');
 
     expect(await screen.findByText('Todavía no se hizo ninguna operación sobre este dataset.')).toBeInTheDocument();
+  });
+
+  test('RF-135: verificar integridad compara el archivo subido con el original, aunque esté abierta otra versión', async () => {
+    vi.mocked(analisisDatosService.listarVersiones).mockResolvedValue(versiones);
+    vi.mocked(analisisDatosService.obtenerBitacora).mockResolvedValue([]);
+    vi.mocked(analisisDatosService.verificarIntegridad).mockResolvedValue({ coincide: true, hashActual: 'abc123', hashOriginal: 'abc123' });
+    const usuario = userEvent.setup();
+    renderizar('dataset-v1');
+
+    const boton = await screen.findByRole('button', { name: 'Verificar integridad' });
+    expect(boton).toBeDisabled();
+    const archivo = new File(['a,b'], 'encuesta.csv', { type: 'text/csv' });
+    await usuario.upload(screen.getByLabelText('Archivo a comparar con el original'), archivo);
+    await usuario.click(boton);
+
+    await waitFor(() => expect(analisisDatosService.verificarIntegridad).toHaveBeenCalledWith('dataset-1', archivo));
+    expect(await screen.findByRole('status')).toHaveTextContent('Es idéntico al original que cargaste: no cambió nada.');
+  });
+
+  test('RF-135: si no coincide, o si el original no tiene valor de verificación, lo dice', async () => {
+    vi.mocked(analisisDatosService.listarVersiones).mockResolvedValue([versiones[0]]);
+    vi.mocked(analisisDatosService.obtenerBitacora).mockResolvedValue([]);
+    vi.mocked(analisisDatosService.verificarIntegridad)
+      .mockResolvedValueOnce({ coincide: false, hashActual: 'otro', hashOriginal: 'abc123' })
+      .mockResolvedValueOnce({ coincide: false, hashActual: 'otro', hashOriginal: null });
+    const usuario = userEvent.setup();
+    renderizar('dataset-1');
+
+    await usuario.upload(await screen.findByLabelText('Archivo a comparar con el original'), new File(['x'], 'otro.csv'));
+    await usuario.click(screen.getByRole('button', { name: 'Verificar integridad' }));
+    expect(await screen.findByRole('status')).toHaveTextContent('No coincide con el original que cargaste');
+
+    await usuario.click(screen.getByRole('button', { name: 'Verificar integridad' }));
+    expect(await screen.findByText(/se cargó antes de que se guardara su valor de verificación/)).toBeInTheDocument();
   });
 });
 

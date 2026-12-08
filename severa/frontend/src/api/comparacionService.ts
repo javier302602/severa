@@ -24,6 +24,15 @@ export interface ComparacionGrupos {
 export type VariableDeAgrupacion = 'severidad' | 'tipoAcceso' | 'estadoRemediacion' | 'tipoVulnerabilidad' | 'software';
 export type VariableDeValor = 'cvssScore' | 'diasParaParche';
 
+// RF-65: una celda del cruce de dos variables de agrupación.
+export interface CeldaCruzada {
+  categoriaA: string;
+  categoriaB: string;
+  media: number | null;
+  desviacionEstandar: number | null;
+  cantidad: number;
+}
+
 export interface EstadisticoPorCategoria {
   categoria: string;
   media: number | null;
@@ -32,6 +41,11 @@ export interface EstadisticoPorCategoria {
 }
 
 export const comparacionService = {
+  compararCruzada: (
+    variableAgrupacionA: VariableDeAgrupacion,
+    variableAgrupacionB: VariableDeAgrupacion,
+    variableValor: VariableDeValor
+  ): Promise<CeldaCruzada[]> => httpClient.get('/comparacion/cruzada', { variableAgrupacionA, variableAgrupacionB, variableValor }),
   compararPorCategoria: (variableAgrupacion: VariableDeAgrupacion, variableValor: VariableDeValor): Promise<EstadisticoPorCategoria[]> =>
     httpClient.get('/comparacion/por-categoria', { variableAgrupacion, variableValor }),
   // /acceso no toma parámetros: el backend arma los grupos fijos

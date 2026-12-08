@@ -38,3 +38,16 @@ export function useComparacionPorCategoria(variableAgrupacion: VariableDeAgrupac
     queryFn: () => comparacionService.compararPorCategoria(variableAgrupacion, variableValor)
   });
 }
+
+// RF-65: no se pide si las dos variables son la misma (el backend responde 400).
+export function useComparacionCruzada(
+  variableAgrupacionA: VariableDeAgrupacion,
+  variableAgrupacionB: VariableDeAgrupacion,
+  variableValor: VariableDeValor
+) {
+  return useQuery({
+    queryKey: ['comparacion', 'cruzada', variableAgrupacionA, variableAgrupacionB, variableValor],
+    queryFn: () => comparacionService.compararCruzada(variableAgrupacionA, variableAgrupacionB, variableValor),
+    enabled: variableAgrupacionA !== variableAgrupacionB
+  });
+}

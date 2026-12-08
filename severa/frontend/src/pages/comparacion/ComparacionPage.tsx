@@ -2,6 +2,7 @@ import { useEffect, useState, type FormEvent } from 'react';
 import { Link } from 'react-router-dom';
 import {
   useComparacionAcceso,
+  useComparacionCruzada,
   useComparacionPorCategoria,
   useComparacionSoftware,
   useComparacionTipo,
@@ -340,6 +341,88 @@ function SeccionPorCategoria() {
   );
 }
 
+function SelectorDeVariable<T extends string>({
+  etiqueta,
+  valor,
+  opciones,
+  onCambiar
+}: {
+  etiqueta: string;
+  valor: T;
+  opciones: Array<{ valor: T; etiqueta: string }>;
+  onCambiar: (valor: T) => void;
+}) {
+  return (
+    <label className="text-sm text-slate-700 dark:text-slate-300">
+      <span className="block font-medium">{etiqueta}</span>
+      <select value={valor} onChange={(evento) => onCambiar(evento.target.value as T)} className="campo-formulario mt-1">
+        {opciones.map((v) => (
+          <option key={v.valor} value={v.valor}>
+            {v.etiqueta}
+          </option>
+        ))}
+      </select>
+    </label>
+  );
+}
+
+// M-08 (RF-65): agrupar por dos variables categóricas a la vez (por ejemplo,
+// tipo de acceso y software), con la media y la desviación en cada cruce.
+function SeccionCruzada() {
+  const [agrupacionA, setAgrupacionA] = useState<VariableDeAgrupacion>('tipoAcceso');
+  const [agrupacionB, setAgrupacionB] = useState<VariableDeAgrupacion>('software');
+  const [valor, setValor] = useState<VariableDeValor>('cvssScore');
+  const { data, isLoading, isError, error } = useComparacionCruzada(agrupacionA, agrupacionB, valor);
+  const etiqueta = (v: VariableDeAgrupacion) => VARIABLES_DE_AGRUPACION.find((o) => o.valor === v)!.etiqueta;
+  const etiquetaValor = VARIABLES_DE_VALOR.find((v) => v.valor === valor)!.etiqueta;
+  const misma = agrupacionA === agrupacionB;
+
+  return (
+    <section className="space-y-3 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 shadow-sm p-6">
+      <h2 className="text-base font-semibold text-slate-900 dark:text-slate-100">Por dos categorías</h2>
+      <div className="flex flex-wrap items-end gap-4">
+        <SelectorDeVariable etiqueta="Primera variable" valor={agrupacionA} opciones={VARIABLES_DE_AGRUPACION} onCambiar={setAgrupacionA} />
+        <SelectorDeVariable etiqueta="Segunda variable" valor={agrupacionB} opciones={VARIABLES_DE_AGRUPACION} onCambiar={setAgrupacionB} />
+        <SelectorDeVariable etiqueta="Comparar" valor={valor} opciones={VARIABLES_DE_VALOR} onCambiar={setValor} />
+        {(agrupacionA === 'severidad' || agrupacionB === 'severidad') && <RotuloEscala />}
+      </div>
+
+      {misma && (
+        <p className="text-sm text-red-600 dark:text-red-400" role="alert">
+          Elegí dos variables distintas.
+        </p>
+      )}
+      {!misma && isLoading && <Spinner etiqueta="Comparando…" />}
+      {!misma && isError && <MensajeError mensaje={mensajeDeError(error)} />}
+      {!misma && data && data.length === 0 && <EstadoVacio mensaje="No hay vulnerabilidades para comparar." />}
+      {!misma && data && data.length > 0 && (
+        <table className="w-full overflow-hidden rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 shadow-sm text-sm">
+          <thead className="bg-slate-50 dark:bg-slate-800/60 text-left text-slate-600 dark:text-slate-400">
+            <tr>
+              <th className="px-4 py-2">{etiqueta(agrupacionA)}</th>
+              <th className="px-4 py-2">{etiqueta(agrupacionB)}</th>
+              <th className="px-4 py-2">Cantidad</th>
+              <th className="px-4 py-2">Media de {etiquetaValor}</th>
+              <th className="px-4 py-2">Desv. estándar</th>
+            </tr>
+          </thead>
+          <tbody>
+            {data.map((celda) => (
+              <tr key={`${celda.categoriaA}|${celda.categoriaB}`} className="border-t border-slate-100 dark:border-slate-800">
+                <td className="px-4 py-2 font-medium text-slate-900 dark:text-slate-100">{celda.categoriaA}</td>
+                <td className="px-4 py-2 font-medium text-slate-900 dark:text-slate-100">{celda.categoriaB}</td>
+                <td className="px-4 py-2">{celda.cantidad}</td>
+                <td className="px-4 py-2">{formatearEstadistico(celda.media)}</td>
+                <td className="px-4 py-2">{formatearEstadistico(celda.desviacionEstandar)}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      )}
+    </section>
+  );
+}
+
 export function ComparacionPage() {
   return (
     <div className="space-y-6">
@@ -354,6 +437,7 @@ export function ComparacionPage() {
       />
       <SeccionComparacionSoftware />
       <SeccionPorCategoria />
+      <SeccionCruzada />
     </div>
   );
 }

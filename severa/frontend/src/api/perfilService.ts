@@ -32,6 +32,19 @@ export interface PaginaDeHistorial {
   desplazamiento: number;
 }
 
+// RF-99 (contrato de CuentaController.ts).
+export type VariableDeUmbral = 'cvssScore' | 'diasParaParche';
+export interface UmbralCritico {
+  variable: VariableDeUmbral;
+  valor: number;
+}
+export interface UmbralCriticoVigente {
+  // null: se usa el corte de Crítico de la escala.
+  umbralPropio: UmbralCritico | null;
+  corteDeLaEscala: number;
+  descripcion: string;
+}
+
 // Cuántos análisis se piden por página (el backend acepta hasta 200).
 export const ANALISIS_POR_PAGINA = 25;
 
@@ -46,5 +59,10 @@ export const perfilService = {
   listarHistorial: (pagina = 0): Promise<PaginaDeHistorial> =>
     httpClient.get('/perfil/historial', { limite: ANALISIS_POR_PAGINA, desplazamiento: pagina * ANALISIS_POR_PAGINA }),
   // RF-14: el historial completo como libro de Excel.
-  exportarHistorial: (): Promise<Blob> => httpClient.get('/perfil/historial/exportar')
+  exportarHistorial: (): Promise<Blob> => httpClient.get('/perfil/historial/exportar'),
+  // RF-99: con qué umbral se avisa de una vulnerabilidad crítica nueva al importar.
+  obtenerUmbralCritico: (): Promise<UmbralCriticoVigente> => httpClient.get('/analistas/me/umbral-critico'),
+  guardarUmbralCritico: (umbral: UmbralCritico): Promise<void> => httpClient.patch('/analistas/me/umbral-critico', umbral),
+  // Vuelve a usar el corte de Crítico de la escala.
+  quitarUmbralCritico: (): Promise<void> => httpClient.delete('/analistas/me/umbral-critico')
 };
