@@ -1,4 +1,5 @@
 import { ImportarDatasetDesdeUrl } from '../../../src/application/usecases/module_carga_gestion_datasets/ImportarDatasetDesdeUrl';
+import { ImportacionesDelCatalogoRepositoryEnMemoria } from '../../dobles/ImportacionesDelCatalogoRepositoryEnMemoria';
 import { ImportarDataset } from '../../../src/application/usecases/module_carga_gestion_datasets/ImportarDataset';
 import { ImportarDatasetConAuditoria } from '../../../src/application/usecases/module_seguridad_auditoria/decoradores/ImportarDatasetConAuditoria';
 import type { DescargadorDeArchivos } from '../../../src/application/ports/out/dataset/DescargadorDeArchivos';
@@ -100,9 +101,10 @@ describe('ImportarDatasetDesdeUrl', () => {
     const usecase = new ImportarDatasetDesdeUrl(
       descargadorDeArchivos,
       lectorExcel,
-      new ImportarDatasetConAuditoria(new ImportarDataset(vulnerabilidadRepository), auditoriaFalsa(), servicioDeNotificacionesFalso(), analistaRepositoryFalso(), new EscalaDeClasificacionRepositoryEnMemoria()),
+      new ImportarDatasetConAuditoria(new ImportarDataset(vulnerabilidadRepository, new ImportacionesDelCatalogoRepositoryEnMemoria()), auditoriaFalsa(), servicioDeNotificacionesFalso(), analistaRepositoryFalso(), new EscalaDeClasificacionRepositoryEnMemoria()),
       sincronizarConApiNvdUseCase,
-      vulnerabilidadRepository
+      vulnerabilidadRepository,
+      new ImportacionesDelCatalogoRepositoryEnMemoria()
     );
 
     await expect(usecase.ejecutar('http://storage.googleapis.com/bucket/dataset.csv', 'analista-1')).rejects.toThrow(
@@ -122,9 +124,10 @@ describe('ImportarDatasetDesdeUrl', () => {
     const usecase = new ImportarDatasetDesdeUrl(
       descargadorDeArchivos,
       lectorExcel,
-      new ImportarDatasetConAuditoria(new ImportarDataset(vulnerabilidadRepository), auditoriaFalsa(), servicioDeNotificacionesFalso(), analistaRepositoryFalso(), new EscalaDeClasificacionRepositoryEnMemoria()),
+      new ImportarDatasetConAuditoria(new ImportarDataset(vulnerabilidadRepository, new ImportacionesDelCatalogoRepositoryEnMemoria()), auditoriaFalsa(), servicioDeNotificacionesFalso(), analistaRepositoryFalso(), new EscalaDeClasificacionRepositoryEnMemoria()),
       sincronizarConApiNvdUseCase,
-      vulnerabilidadRepository
+      vulnerabilidadRepository,
+      new ImportacionesDelCatalogoRepositoryEnMemoria()
     );
 
     const urlPegada = 'https://services.nvd.nist.gov/rest/json/cves/2.0?pubStartDate=2024-01-01T00:00:00.000&pubEndDate=2024-04-30T00:00:00.000';
@@ -157,9 +160,10 @@ describe('ImportarDatasetDesdeUrl', () => {
     const usecase = new ImportarDatasetDesdeUrl(
       descargadorDeArchivos,
       lectorExcel,
-      new ImportarDatasetConAuditoria(new ImportarDataset(vulnerabilidadRepository), auditoriaRepository, servicioDeNotificacionesFalso(), analistaRepositoryFalso(), new EscalaDeClasificacionRepositoryEnMemoria()),
+      new ImportarDatasetConAuditoria(new ImportarDataset(vulnerabilidadRepository, new ImportacionesDelCatalogoRepositoryEnMemoria()), auditoriaRepository, servicioDeNotificacionesFalso(), analistaRepositoryFalso(), new EscalaDeClasificacionRepositoryEnMemoria()),
       sincronizarConApiNvdUseCase,
-      vulnerabilidadRepository
+      vulnerabilidadRepository,
+      new ImportacionesDelCatalogoRepositoryEnMemoria()
     );
 
     const resultado = await usecase.ejecutar('https://docs.google.com/spreadsheets/d/ID123/edit#gid=0', 'analista-1');
@@ -199,9 +203,10 @@ describe('ImportarDatasetDesdeUrl', () => {
     const usecase = new ImportarDatasetDesdeUrl(
       descargadorDeArchivos,
       lectorExcel,
-      new ImportarDatasetConAuditoria(new ImportarDataset(vulnerabilidadRepository), auditoriaFalsa(), servicioDeNotificacionesFalso(), analistaRepositoryFalso(), new EscalaDeClasificacionRepositoryEnMemoria()),
+      new ImportarDatasetConAuditoria(new ImportarDataset(vulnerabilidadRepository, new ImportacionesDelCatalogoRepositoryEnMemoria()), auditoriaFalsa(), servicioDeNotificacionesFalso(), analistaRepositoryFalso(), new EscalaDeClasificacionRepositoryEnMemoria()),
       sincronizarConApiNvdUseCase,
-      vulnerabilidadRepository
+      vulnerabilidadRepository,
+      new ImportacionesDelCatalogoRepositoryEnMemoria()
     );
 
     await usecase.ejecutar(urlFirmada, 'analista-1');
@@ -234,9 +239,10 @@ describe('ImportarDatasetDesdeUrl', () => {
     const usecase = new ImportarDatasetDesdeUrl(
       descargadorDeArchivos,
       lectorExcel,
-      new ImportarDatasetConAuditoria(new ImportarDataset(vulnerabilidadRepository), auditoriaFalsa(), servicioDeNotificacionesFalso(), analistaRepositoryFalso(), new EscalaDeClasificacionRepositoryEnMemoria()),
+      new ImportarDatasetConAuditoria(new ImportarDataset(vulnerabilidadRepository, new ImportacionesDelCatalogoRepositoryEnMemoria()), auditoriaFalsa(), servicioDeNotificacionesFalso(), analistaRepositoryFalso(), new EscalaDeClasificacionRepositoryEnMemoria()),
       { ejecutar: jest.fn() },
-      vulnerabilidadRepository
+      vulnerabilidadRepository,
+      new ImportacionesDelCatalogoRepositoryEnMemoria()
     );
 
     await usecase.ejecutar('https://ejemplo.example.com/dataset.csv', 'analista-1', mapeo);
@@ -262,9 +268,10 @@ describe('ImportarDatasetDesdeUrl', () => {
     const usecase = new ImportarDatasetDesdeUrl(
       descargadorDeArchivos,
       lectorExcel,
-      new ImportarDatasetConAuditoria(new ImportarDataset(vulnerabilidadRepository), auditoriaFalsa(), servicioDeNotificacionesFalso(), analistaRepositoryFalso(), new EscalaDeClasificacionRepositoryEnMemoria()),
+      new ImportarDatasetConAuditoria(new ImportarDataset(vulnerabilidadRepository, new ImportacionesDelCatalogoRepositoryEnMemoria()), auditoriaFalsa(), servicioDeNotificacionesFalso(), analistaRepositoryFalso(), new EscalaDeClasificacionRepositoryEnMemoria()),
       { ejecutar: jest.fn() },
-      vulnerabilidadRepository
+      vulnerabilidadRepository,
+      new ImportacionesDelCatalogoRepositoryEnMemoria()
     );
 
     await usecase.ejecutar('https://ejemplo.example.com/dataset.xlsx', 'analista-1', mapeo);
@@ -300,9 +307,10 @@ describe('ImportarDatasetDesdeUrl', () => {
     const usecase = new ImportarDatasetDesdeUrl(
       descargadorDeArchivos,
       lectorExcel,
-      new ImportarDatasetConAuditoria(new ImportarDataset(vulnerabilidadRepository), auditoriaRepository, servicioDeNotificaciones, analistaRepositoryFalso(), new EscalaDeClasificacionRepositoryEnMemoria()),
+      new ImportarDatasetConAuditoria(new ImportarDataset(vulnerabilidadRepository, new ImportacionesDelCatalogoRepositoryEnMemoria()), auditoriaRepository, servicioDeNotificaciones, analistaRepositoryFalso(), new EscalaDeClasificacionRepositoryEnMemoria()),
       sincronizarConApiNvdUseCase,
-      vulnerabilidadRepository
+      vulnerabilidadRepository,
+      new ImportacionesDelCatalogoRepositoryEnMemoria()
     );
 
     const resultado = await usecase.ejecutar(urlFirmada, 'analista-1');
@@ -325,7 +333,7 @@ describe('ImportarDatasetDesdeUrl', () => {
     expect(vulnerabilidadRepository.guardarLote).toHaveBeenCalledWith([
       expect.objectContaining({ analistaId: 'analista-1', cve: expect.objectContaining({ valor: 'CVE-2021-44228' }) }),
       expect.objectContaining({ analistaId: 'analista-1', cve: expect.objectContaining({ valor: 'CVE-2024-00002' }) })
-    ]);
+    ], expect.any(Number));
 
     // RF-99 (bug real corregido 2026-07-19): ya no es una alerta por fila
     // crítica durante el streaming — se cuenta sobre la marcha y se resume
@@ -369,9 +377,10 @@ describe('ImportarDatasetDesdeUrl', () => {
     const usecase = new ImportarDatasetDesdeUrl(
       descargadorDeArchivos,
       lectorExcel,
-      new ImportarDatasetConAuditoria(new ImportarDataset(vulnerabilidadRepository), auditoriaFalsa(), servicioDeNotificacionesFalso(), analistaRepositoryFalso(), new EscalaDeClasificacionRepositoryEnMemoria()),
+      new ImportarDatasetConAuditoria(new ImportarDataset(vulnerabilidadRepository, new ImportacionesDelCatalogoRepositoryEnMemoria()), auditoriaFalsa(), servicioDeNotificacionesFalso(), analistaRepositoryFalso(), new EscalaDeClasificacionRepositoryEnMemoria()),
       { ejecutar: jest.fn() },
-      vulnerabilidadRepository
+      vulnerabilidadRepository,
+      new ImportacionesDelCatalogoRepositoryEnMemoria()
     );
 
     const resultado = await usecase.ejecutar('https://ejemplo.example.com/dataset-grande.csv', 'analista-1');
@@ -411,9 +420,10 @@ describe('ImportarDatasetDesdeUrl', () => {
     const usecase = new ImportarDatasetDesdeUrl(
       descargadorDeArchivos,
       lectorExcel,
-      new ImportarDatasetConAuditoria(new ImportarDataset(vulnerabilidadRepository), auditoriaFalsa(), servicioDeNotificaciones, analistaRepository, new EscalaDeClasificacionRepositoryEnMemoria()),
+      new ImportarDatasetConAuditoria(new ImportarDataset(vulnerabilidadRepository, new ImportacionesDelCatalogoRepositoryEnMemoria()), auditoriaFalsa(), servicioDeNotificaciones, analistaRepository, new EscalaDeClasificacionRepositoryEnMemoria()),
       { ejecutar: jest.fn() },
-      vulnerabilidadRepository
+      vulnerabilidadRepository,
+      new ImportacionesDelCatalogoRepositoryEnMemoria()
     );
 
     await usecase.ejecutar('https://ejemplo.example.com/dataset.csv', 'analista-1');

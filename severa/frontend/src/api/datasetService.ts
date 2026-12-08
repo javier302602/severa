@@ -11,6 +11,43 @@ export interface ResumenImportacion {
   excelDescartadosBase64: string | null;
   // Solo al importar un .csv/.tsv: cómo se leyó.
   lectura?: LecturaDelArchivo;
+  // RF-22: lo que la importación cambió en el catálogo.
+  cambiosEnElCatalogo?: CambiosEnElCatalogo;
+}
+
+// RF-22 (M-03): espejo de ImportacionesDelCatalogoUseCases.ts (backend). Las
+// fechas llegan como texto ISO.
+export interface CambiosEnElCatalogo {
+  // null: la importación no cambió nada y no quedó entre las deshacibles.
+  importacionId: number | null;
+  agregadas: number;
+  actualizadas: number;
+  // Las que dejaron de poder deshacerse porque esta ocupó su lugar.
+  descartadas: Array<{ origen: string; fecha: string }>;
+}
+
+export interface ImportacionDelCatalogo {
+  id: number;
+  origen: string;
+  fecha: string;
+  agregadas: number;
+  actualizadas: number;
+}
+
+export interface ImportacionesDeshacibles {
+  // De la más nueva a la más vieja.
+  importaciones: ImportacionDelCatalogo[];
+  maximo: number;
+  // La que deja de poder deshacerse si la próxima importación cambia algo.
+  alImportarSeDescarta: ImportacionDelCatalogo | null;
+}
+
+export interface ImportacionDeshecha {
+  id: number;
+  origen: string;
+  fecha: string;
+  quitadas: number;
+  restauradas: number;
 }
 
 // Cómo leyó el backend un .csv/.tsv (LecturaDeTextoDelimitado): codificación,
@@ -72,6 +109,12 @@ export const datasetService = {
   // vulnerabilidades para poder cargar un dataset nuevo sin arrastrar el
   // anterior. Irreversible.
   reiniciar: (): Promise<{ eliminados: number }> => httpClient.delete('/dataset/reiniciar'),
+  // RF-22: las últimas importaciones del catálogo que se pueden deshacer.
+  listarImportaciones: (): Promise<ImportacionesDeshacibles> => httpClient.get('/dataset/importaciones'),
+  // Deshace esa importación y todas las posteriores, de la más nueva a la
+  // más vieja. El estado y la fecha de remediación se conservan.
+  deshacerImportacion: (importacionId: number): Promise<{ deshechas: ImportacionDeshecha[] }> =>
+    httpClient.post(`/dataset/importaciones/${importacionId}/deshacer`),
   // Sección Informes: convierte un link en un archivo descargable, sin
   // importarlo al catálogo. Normalmente .xlsx — si el archivo origen excede
   // el límite seguro de conversión (backend, ConvertirUrlAExcel.ts), se

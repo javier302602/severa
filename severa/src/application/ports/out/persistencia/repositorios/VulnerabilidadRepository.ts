@@ -42,7 +42,12 @@ export interface VulnerabilidadRepository {
   // partir de cientos de miles de filas). Mismo contrato de upsert que
   // guardar() (ON CONFLICT (analista_id, cve) DO UPDATE). El llamador decide
   // el tamaño del lote (ver ImportarDataset.ts/ImportarDatasetDesdeUrl.ts).
-  guardarLote(vulnerabilidades: Vulnerabilidad[]): Promise<void>;
+  //
+  // RF-22 (migración 022): con `importacionId`, antes del upsert anota en
+  // cambios_de_importacion lo que esa importación cambia —los CVE que agrega
+  // y los valores anteriores de los que actualiza—, en la misma transacción.
+  // Todas las vulnerabilidades del lote deben ser del mismo analista.
+  guardarLote(vulnerabilidades: Vulnerabilidad[], importacionId?: number): Promise<void>;
   contar(analistaId: string): Promise<number>;
   listar(analistaId: string): Promise<Vulnerabilidad[]>;
   buscarPorCve(cve: string, analistaId: string): Promise<Vulnerabilidad | null>;

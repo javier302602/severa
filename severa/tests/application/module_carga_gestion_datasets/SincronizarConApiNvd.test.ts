@@ -1,4 +1,5 @@
 import { SincronizarConApiNvd } from '../../../src/application/usecases/module_carga_gestion_datasets/SincronizarConApiNvd';
+import { ImportacionesDelCatalogoRepositoryEnMemoria } from '../../dobles/ImportacionesDelCatalogoRepositoryEnMemoria';
 import { ImportarDataset } from '../../../src/application/usecases/module_carga_gestion_datasets/ImportarDataset';
 import { ImportarDatasetConAuditoria } from '../../../src/application/usecases/module_seguridad_auditoria/decoradores/ImportarDatasetConAuditoria';
 import { NvdApiClient } from '../../../src/application/ports/out/fuentes-externas/NvdApiClient';
@@ -93,7 +94,7 @@ describe('SincronizarConApiNvd', () => {
     // instanciando su propio ImportarDataset sin envolver).
     const servicioDeNotificaciones = servicioDeNotificacionesFalso();
     const importarDatasetUseCase = new ImportarDatasetConAuditoria(
-      new ImportarDataset(vulnerabilidadRepository),
+      new ImportarDataset(vulnerabilidadRepository, new ImportacionesDelCatalogoRepositoryEnMemoria()),
       auditoriaRepository,
       servicioDeNotificaciones,
       analistaRepositoryFalso(),
@@ -131,7 +132,7 @@ describe('SincronizarConApiNvd', () => {
 
     const servicioDeNotificaciones = servicioDeNotificacionesFalso();
     const importarDatasetUseCase = new ImportarDatasetConAuditoria(
-      new ImportarDataset(vulnerabilidadRepository),
+      new ImportarDataset(vulnerabilidadRepository, new ImportacionesDelCatalogoRepositoryEnMemoria()),
       auditoriaRepository,
       servicioDeNotificaciones,
       analistaRepositoryFalso(),
@@ -164,7 +165,7 @@ describe('SincronizarConApiNvd', () => {
 
     const servicioDeNotificaciones = servicioDeNotificacionesFalso();
     const importarDatasetUseCase = new ImportarDatasetConAuditoria(
-      new ImportarDataset(vulnerabilidadRepository),
+      new ImportarDataset(vulnerabilidadRepository, new ImportacionesDelCatalogoRepositoryEnMemoria()),
       auditoriaRepository,
       servicioDeNotificaciones,
       analistaRepositoryFalso(),

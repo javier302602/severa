@@ -17,6 +17,8 @@ import {
 import { ImportarDatasetConAuditoria } from '../module_seguridad_auditoria/decoradores/ImportarDatasetConAuditoria';
 import { resumirLectura } from '../../../infrastructure/adapters/out/dataset/parsers/LecturaDeTextoDelimitado';
 import { esVulnerabilidadCritica } from '../../../domain/services/DetectorDeEventosNotificables';
+import { ImportacionesDelCatalogoRepository } from '../../ports/out/persistencia/repositorios/ImportacionesDelCatalogoRepository';
+import { RegistroDeImportacion } from './ImportarDataset';
 
 // Tamaño de lote del camino streaming (CSV) — mismo criterio que
 // ImportarDataset.ts (ver ese archivo para el razonamiento sobre el límite
@@ -47,7 +49,10 @@ export class ImportarDatasetDesdeUrl implements ImportarDatasetDesdeUrlUseCase {
     // RF-99: el criterio de "crítica" lo resuelve importarDatasetUseCase
     // (criterioDeCriticas) una sola vez, antes de leerArchivoCsvEnStreaming, no
     // adentro del callback por fila (ver importarCsvEnStreaming).
-    private readonly vulnerabilidadRepository: VulnerabilidadRepository
+    private readonly vulnerabilidadRepository: VulnerabilidadRepository,
+    // RF-22: el camino en streaming también anota lo que cambia, para poder
+    // deshacer la importación (ver RegistroDeImportacion).
+    private readonly importaciones: ImportacionesDelCatalogoRepository
   ) {}
 
   async ejecutar(url: string, analistaId: string, mapeoColumnas?: MapeoColumnas): Promise<ResumenImportacion> {
@@ -100,6 +105,7 @@ export class ImportarDatasetDesdeUrl implements ImportarDatasetDesdeUrlUseCase {
     // el resultado viaja por closure dentro del callback de abajo.
     // RF-99 + RF-28/RF-69: la misma regla que la importación de archivo.
     const criterio = await this.importarDatasetUseCase.criterioDeCriticas(analistaId);
+    const registro = await RegistroDeImportacion.abrir(this.importaciones, this.vulnerabilidadRepository, analistaId, origenLink);
 
     let lote: Vulnerabilidad[] = [];
     let importados = 0;
@@ -134,13 +140,13 @@ export class ImportarDatasetDesdeUrl implements ImportarDatasetDesdeUrlUseCase {
       lote.push(vulnerabilidad);
       importados++;
       if (lote.length >= TAMANO_DE_LOTE) {
-        await this.vulnerabilidadRepository.guardarLote(lote);
+        await registro.guardarLote(lote);
         lote = [];
       }
     });
 
     if (lote.length > 0) {
-      await this.vulnerabilidadRepository.guardarLote(lote);
+      await registro.guardarLote(lote);
     }
 
     const resumen: ResumenImportacion = {
@@ -149,7 +155,8 @@ export class ImportarDatasetDesdeUrl implements ImportarDatasetDesdeUrlUseCase {
       errores: muestraDeRechazadas.map((r) => r.error),
       excelDescartadosBase64:
         muestraDeRechazadas.length > 0 ? construirExcelDeRechazadas(muestraDeRechazadas).toString('base64') : null,
-      lectura: resumirLectura(lectura)
+      lectura: resumirLectura(lectura),
+      cambiosEnElCatalogo: await registro.cerrar()
     };
     await this.importarDatasetUseCase.registrarImportacionPorLink(resumen, analistaId, origenLink, criticas, criterio);
 

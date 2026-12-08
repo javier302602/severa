@@ -11,7 +11,9 @@ vi.mock('../../../src/api/datasetService', () => ({
     importarDesdeUrl: vi.fn(),
     exportar: vi.fn(),
     reiniciar: vi.fn(),
-    convertirUrlAExcel: vi.fn()
+    convertirUrlAExcel: vi.fn(),
+    listarImportaciones: vi.fn().mockResolvedValue({ importaciones: [], maximo: 3, alImportarSeDescarta: null }),
+    deshacerImportacion: vi.fn()
   }
 }));
 

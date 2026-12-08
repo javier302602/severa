@@ -70,11 +70,10 @@ export class PostgresVulnerabilidadRepository implements VulnerabilidadRepositor
   // round-trip por fila. Con 400.000+ filas, llamar guardar() una por una
   // significaría 400.000 idas y vueltas a la base — acá son ~400-800 (según
   // el tamaño de lote), la diferencia real de rendimiento a este volumen.
-  async guardarLote(vulnerabilidades: Vulnerabilidad[]): Promise<void> {
+  async guardarLote(vulnerabilidades: Vulnerabilidad[], importacionId?: number): Promise<void> {
     if (vulnerabilidades.length === 0) {
       return;
     }
-
     // Un solo INSERT ... ON CONFLICT no puede afectar la MISMA fila dos
     // veces dentro del mismo statement (Postgres tira "ON CONFLICT DO
     // UPDATE command cannot affect row a second time") — un dataset real
@@ -83,18 +82,76 @@ export class PostgresVulnerabilidadRepository implements VulnerabilidadRepositor
     // deduplica DENTRO del lote por (analista_id, cve), quedándose con la
     // última aparición — mismo resultado neto que llamar guardar() una vez
     // por fila en orden.
+    const unicas = this.ultimaAparicionPorCve(vulnerabilidades);
+
+    if (importacionId === undefined) {
+      const upsert = this.upsertDelLote(unicas, 0);
+      await this.pool.query(upsert.sql, upsert.valores);
+      return;
+    }
+
+    const analistas = new Set(unicas.map((vulnerabilidad) => vulnerabilidad.analistaId));
+    if (analistas.size !== 1) {
+      throw new Error('Un lote de una importación tiene que ser de un solo analista');
+    }
+    const [analistaId] = analistas;
+
+    // RF-22 (migración 022): lo que cambia se anota en la MISMA sentencia que
+    // el upsert (un CTE que modifica datos): es atómica, o quedan los datos y
+    // su anotación o ninguno de los dos, y el CTE lee el catálogo como estaba
+    // antes del upsert. Una sola ida y vuelta por lote: con una transacción
+    // explícita eran cuatro y la importación de 343.441 filas tardaba más del
+    // doble. Un CVE que llega con los mismos datos que ya tenía no se anota.
+    // Entre lotes de la misma importación, ON CONFLICT DO NOTHING conserva la
+    // primera anotación, que es el estado de antes de importar.
+    const PARAMETROS_DE_LA_ANOTACION = 8;
+    const upsert = this.upsertDelLote(unicas, PARAMETROS_DE_LA_ANOTACION);
+    await this.pool.query(
+      `WITH anotacion AS (
+         INSERT INTO cambios_de_importacion (importacion_id, cve, agregada, software, cvss_score, tipo_vulnerabilidad, acceso_remoto, dias_para_parche)
+         SELECT $1, e.cve, v.cve IS NULL, v.software, v.cvss_score, v.tipo_vulnerabilidad, v.acceso_remoto, v.dias_para_parche
+           FROM unnest($3::text[], $4::text[], $5::numeric[], $6::text[], $7::boolean[], $8::integer[])
+                AS e(cve, software, cvss_score, tipo_vulnerabilidad, acceso_remoto, dias_para_parche)
+           -- "v.cve = ANY($3)": que lea solo los CVE del lote por el índice
+           -- único (analista_id, cve), no todo el catálogo del analista.
+           LEFT JOIN vulnerabilidades v ON v.analista_id = $2 AND v.cve = e.cve AND v.cve = ANY($3::text[])
+          WHERE v.cve IS NULL
+             OR (v.software, v.cvss_score, v.tipo_vulnerabilidad, v.acceso_remoto, v.dias_para_parche)
+                IS DISTINCT FROM (e.software::varchar, e.cvss_score::numeric(3,1), e.tipo_vulnerabilidad::varchar, e.acceso_remoto, e.dias_para_parche)
+         ON CONFLICT (importacion_id, cve) DO NOTHING
+       )
+       ${upsert.sql}`,
+      [
+        importacionId,
+        analistaId,
+        unicas.map((vulnerabilidad) => vulnerabilidad.cve.valor),
+        unicas.map((vulnerabilidad) => vulnerabilidad.descripcion),
+        unicas.map((vulnerabilidad) => vulnerabilidad.cvssScore.valor),
+        unicas.map((vulnerabilidad) => vulnerabilidad.tipoVulnerabilidad),
+        unicas.map((vulnerabilidad) => vulnerabilidad.tipoAcceso?.valor === 'Remoto'),
+        unicas.map((vulnerabilidad) => vulnerabilidad.diasParaParche ?? null),
+        ...upsert.valores
+      ]
+    );
+  }
+
+  private ultimaAparicionPorCve(vulnerabilidades: Vulnerabilidad[]): Vulnerabilidad[] {
     const porClave = new Map<string, Vulnerabilidad>();
     for (const vulnerabilidad of vulnerabilidades) {
       porClave.set(`${vulnerabilidad.analistaId}::${vulnerabilidad.cve.valor}`, vulnerabilidad);
     }
-    const unicas = [...porClave.values()];
+    return [...porClave.values()];
+  }
 
+  // El INSERT ... ON CONFLICT de un lote ya deduplicado, con los parámetros
+  // numerados a partir de `desde + 1` (para poder ir detrás de otros).
+  private upsertDelLote(unicas: Vulnerabilidad[], desde: number): { sql: string; valores: unknown[] } {
     const COLUMNAS_POR_FILA = 9;
     const valores: unknown[] = [];
     const placeholders: string[] = [];
 
     unicas.forEach((vulnerabilidad, indice) => {
-      const base = indice * COLUMNAS_POR_FILA;
+      const base = desde + indice * COLUMNAS_POR_FILA;
       placeholders.push(
         `($${base + 1}, $${base + 2}, $${base + 3}, $${base + 4}, $${base + 5}, $${base + 6}, $${base + 7}, $${base + 8}, $${base + 9})`
       );
@@ -111,8 +168,8 @@ export class PostgresVulnerabilidadRepository implements VulnerabilidadRepositor
       );
     });
 
-    await this.pool.query(
-      `INSERT INTO vulnerabilidades (cve, software, cvss_score, tipo_vulnerabilidad, acceso_remoto, dias_para_parche, estado_remediacion, fecha_remediacion, analista_id)
+    return {
+      sql: `INSERT INTO vulnerabilidades (cve, software, cvss_score, tipo_vulnerabilidad, acceso_remoto, dias_para_parche, estado_remediacion, fecha_remediacion, analista_id)
        VALUES ${placeholders.join(', ')}
        ON CONFLICT (analista_id, cve) DO UPDATE SET
          software = EXCLUDED.software,
@@ -121,7 +178,7 @@ export class PostgresVulnerabilidadRepository implements VulnerabilidadRepositor
          acceso_remoto = EXCLUDED.acceso_remoto,
          dias_para_parche = EXCLUDED.dias_para_parche`,
       valores
-    );
+    };
   }
 
   // WHERE cve = $1 AND analista_id = $3: sin el segundo filtro, un analista

@@ -1,4 +1,5 @@
 import { Pool } from 'pg';
+import { PostgresImportacionesDelCatalogoRepository } from '../../src/infrastructure/adapters/out/persistencia/repositorios/PostgresImportacionesDelCatalogoRepository';
 import fs from 'fs';
 import os from 'os';
 import path from 'path';
@@ -108,7 +109,7 @@ describe('Redondeo del CVSS al importar: lo que se clasifica es lo que se guarda
     const notificaciones = { notificarImportacionCompletada: jest.fn().mockResolvedValue(undefined) };
     const auditoria: AuditoriaRepository = { registrar: jest.fn().mockResolvedValue(undefined), listar: jest.fn() };
     const importar = new ImportarDatasetConAuditoria(
-      new ImportarDataset(vulnerabilidades),
+      new ImportarDataset(vulnerabilidades, new PostgresImportacionesDelCatalogoRepository(pool)),
       auditoria,
       notificaciones as unknown as ServicioDeNotificaciones,
       new PostgresAnalistaRepository(pool),

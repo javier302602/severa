@@ -24,13 +24,16 @@ jest.mock('../../../../../../../../src/infrastructure/config/container', () => (
     },
     convertirUrlAExcelUseCase: {
       ejecutar: jest.fn()
-    }
+    },
+    listarImportacionesDeshaciblesUseCase: { ejecutar: jest.fn() },
+    deshacerImportacionesUseCase: { ejecutar: jest.fn() }
   }
 }));
 
 import { createApp } from '../../../../../../../../src/infrastructure/config/app';
 import { config } from '../../../../../../../../src/infrastructure/config/env';
 import { container } from '../../../../../../../../src/infrastructure/config/container';
+import { ImportacionNoEncontradaError } from '../../../../../../../../src/domain/errors/ImportacionNoEncontradaError';
 
 const app = createApp();
 
@@ -283,6 +286,65 @@ describe('DatasetController — RF-17/RF-24 (Sprint 14)', () => {
 
       expect(res.status).toBe(401);
       expect(container.reiniciarDatasetUseCase.ejecutar).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('RF-22: importaciones del catálogo que se pueden deshacer', () => {
+    afterEach(() => {
+      (container.listarImportacionesDeshaciblesUseCase.ejecutar as jest.Mock).mockReset();
+      (container.deshacerImportacionesUseCase.ejecutar as jest.Mock).mockReset();
+    });
+
+    test('GET /dataset/importaciones lista las del analista del token', async () => {
+      (container.listarImportacionesDeshaciblesUseCase.ejecutar as jest.Mock).mockResolvedValue({
+        importaciones: [],
+        maximo: 3,
+        alImportarSeDescarta: null
+      });
+
+      const res = await conHttps(request(app).get('/dataset/importaciones').set('Authorization', `Bearer ${token}`));
+
+      expect(res.status).toBe(200);
+      expect(res.body).toEqual({ importaciones: [], maximo: 3, alImportarSeDescarta: null });
+      expect(container.listarImportacionesDeshaciblesUseCase.ejecutar).toHaveBeenCalledWith('analista-A');
+    });
+
+    test('POST /dataset/importaciones/:id/deshacer deshace con el analista del token', async () => {
+      (container.deshacerImportacionesUseCase.ejecutar as jest.Mock).mockResolvedValue({ deshechas: [] });
+
+      const res = await conHttps(
+        request(app).post('/dataset/importaciones/7/deshacer').set('Authorization', `Bearer ${token}`)
+      );
+
+      expect(res.status).toBe(200);
+      expect(res.body).toEqual({ deshechas: [] });
+      expect(container.deshacerImportacionesUseCase.ejecutar).toHaveBeenCalledWith('analista-A', 7);
+    });
+
+    test.each(['abc', '0', '-3', '1.5'])('un id de importación inválido (%s) responde 400 sin invocar el caso de uso', async (id) => {
+      const res = await conHttps(
+        request(app).post(`/dataset/importaciones/${id}/deshacer`).set('Authorization', `Bearer ${token}`)
+      );
+
+      expect(res.status).toBe(400);
+      expect(container.deshacerImportacionesUseCase.ejecutar).not.toHaveBeenCalled();
+    });
+
+    test('una importación que no es del analista o que ya no se puede deshacer responde 404', async () => {
+      (container.deshacerImportacionesUseCase.ejecutar as jest.Mock).mockRejectedValue(new ImportacionNoEncontradaError());
+
+      const res = await conHttps(
+        request(app).post('/dataset/importaciones/9/deshacer').set('Authorization', `Bearer ${token}`)
+      );
+
+      expect(res.status).toBe(404);
+      expect(res.body.error).toMatch(/ya no se puede deshacer/);
+    });
+
+    test('sin token, las dos rutas responden 401', async () => {
+      expect((await conHttps(request(app).get('/dataset/importaciones'))).status).toBe(401);
+      expect((await conHttps(request(app).post('/dataset/importaciones/1/deshacer'))).status).toBe(401);
+      expect(container.deshacerImportacionesUseCase.ejecutar).not.toHaveBeenCalled();
     });
   });
 

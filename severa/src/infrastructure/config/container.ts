@@ -9,6 +9,9 @@ import { PostgresTokenRecuperacionRepository } from '../adapters/out/persistenci
 import { PostgresHistorialAnalisisRepository } from '../adapters/out/persistencia/repositorios/PostgresHistorialAnalisisRepository';
 import { PostgresDatasetGenericoRepository } from '../adapters/out/persistencia/repositorios/PostgresDatasetGenericoRepository';
 import { PostgresSerieDeDatasetsRepository } from '../adapters/out/persistencia/repositorios/PostgresSerieDeDatasetsRepository';
+import { PostgresImportacionesDelCatalogoRepository } from '../adapters/out/persistencia/repositorios/PostgresImportacionesDelCatalogoRepository';
+import { DeshacerImportaciones, ListarImportacionesDeshacibles } from '../../application/usecases/module_carga_gestion_datasets/ImportacionesDelCatalogo';
+import { DeshacerImportacionesConAuditoria } from '../../application/usecases/module_seguridad_auditoria/decoradores/DeshacerImportacionesConAuditoria';
 import { EliminarCargaDeDataset, ListarSeriesDeDatasets, MoverCargaDeSerie } from '../../application/usecases/module_carga_gestion_datasets/SeriesDeDatasets';
 import {
   EliminarCargaDeDatasetConAuditoria,
@@ -158,6 +161,7 @@ const tokenRecuperacionRepository = new PostgresTokenRecuperacionRepository(pool
 const historialAnalisisRepository = new PostgresHistorialAnalisisRepository(pool);
 const datasetGenericoRepository = new PostgresDatasetGenericoRepository(pool);
 const serieDeDatasetsRepository = new PostgresSerieDeDatasetsRepository(pool);
+const importacionesDelCatalogoRepository = new PostgresImportacionesDelCatalogoRepository(pool);
 const plantillaDeAnalisisRepository = new PostgresPlantillaDeAnalisisRepository(pool);
 const escalaDeClasificacionRepository = new PostgresEscalaDeClasificacionRepository(pool);
 // RF-24 / RF-90: el catálogo agrupado por nivel de riesgo en .xlsx.
@@ -190,7 +194,7 @@ const sesionAnalisisStore = new SesionAnalisisStoreEnMemoria();
 // y sincronización con NVD) pasen por el mismo registro de auditoría (RF-94)
 // y las mismas alertas de vulnerabilidad crítica (RF-99).
 const importarDatasetConAuditoria = new ImportarDatasetConAuditoria(
-  new ImportarDataset(vulnerabilidadRepository),
+  new ImportarDataset(vulnerabilidadRepository, importacionesDelCatalogoRepository),
   auditoriaRepository,
   servicioDeNotificaciones,
   analistaRepository,
@@ -323,7 +327,8 @@ export const container = {
     lectorExcelDataset,
     importarDatasetConAuditoria,
     sincronizarConApiNvdUseCase,
-    vulnerabilidadRepository
+    vulnerabilidadRepository,
+    importacionesDelCatalogoRepository
   ),
   // RF-24: primera ruta HTTP para exportar el dataset validado (GET /dataset/exportar).
   exportarDatasetValidadoUseCase: new ExportarDatasetValidado(vulnerabilidadRepository, escalaDeClasificacionRepository, exportadorDeCatalogoAgrupado),
@@ -574,7 +579,11 @@ export const container = {
   // "Restablecer datos": acción administrativa (requiereRol('administrador')
   // en DatasetController.ts) — auditada igual que cualquier otro cambio de
   // dataset (RF-94).
-  reiniciarDatasetUseCase: new ReiniciarDatasetConAuditoria(new ReiniciarDataset(vulnerabilidadRepository), auditoriaRepository),
+  reiniciarDatasetUseCase: new ReiniciarDatasetConAuditoria(new ReiniciarDataset(vulnerabilidadRepository, importacionesDelCatalogoRepository), auditoriaRepository),
+  // RF-22 (M-03): las 3 últimas importaciones del catálogo se pueden deshacer
+  // (de la más nueva a la más vieja); deshacer queda en la auditoría.
+  listarImportacionesDeshaciblesUseCase: new ListarImportacionesDeshacibles(importacionesDelCatalogoRepository),
+  deshacerImportacionesUseCase: new DeshacerImportacionesConAuditoria(new DeshacerImportaciones(importacionesDelCatalogoRepository), auditoriaRepository),
   // "Convertir link a Excel": reutiliza exactamente los mismos adaptadores de
   // seguridad ya conectados arriba (descargadorDeArchivos, nvdApiClient) —
   // no crea ninguna instancia nueva ni relaja ningún control de SSRF/allowlist.

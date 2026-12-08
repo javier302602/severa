@@ -1,4 +1,5 @@
 import { VulnerabilidadRepository } from '../../ports/out/persistencia/repositorios/VulnerabilidadRepository';
+import { ImportacionesDelCatalogoRepository } from '../../ports/out/persistencia/repositorios/ImportacionesDelCatalogoRepository';
 import { ReiniciarDatasetUseCase, ResumenReinicioDataset } from '../../ports/in/module_carga_gestion_datasets/ReiniciarDatasetUseCase';
 
 // "Restablecer mis datos": borra SOLO las vulnerabilidades del analista que
@@ -13,10 +14,16 @@ import { ReiniciarDatasetUseCase, ResumenReinicioDataset } from '../../ports/in/
 // referencia vulnerabilidades (ambas referencian analista_id directamente,
 // ver migraciones 004/005), así que no quedan filas huérfanas por limpiar.
 export class ReiniciarDataset implements ReiniciarDatasetUseCase {
-  constructor(private readonly vulnerabilidadRepository: VulnerabilidadRepository) {}
+  constructor(
+    private readonly vulnerabilidadRepository: VulnerabilidadRepository,
+    private readonly importaciones: ImportacionesDelCatalogoRepository
+  ) {}
 
   async ejecutar(analistaId: string): Promise<ResumenReinicioDataset> {
     const eliminados = await this.vulnerabilidadRepository.eliminarTodas(analistaId);
+    // RF-22: con el catálogo vacío, las importaciones registradas ya no
+    // tienen sobre qué deshacerse.
+    await this.importaciones.olvidarTodas(analistaId);
     return { eliminados };
   }
 }

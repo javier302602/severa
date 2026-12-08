@@ -1,5 +1,7 @@
-import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { datasetService, type MapeoColumnas } from '../api/datasetService';
+
+export const CLAVE_IMPORTACIONES = ['dataset', 'importaciones-deshacibles'];
 
 function invalidarDependientesDelCatalogo(queryClient: ReturnType<typeof useQueryClient>): void {
   // Un dataset importado (por archivo o por link) cambia todo lo que
@@ -8,6 +10,8 @@ function invalidarDependientesDelCatalogo(queryClient: ReturnType<typeof useQuer
   queryClient.invalidateQueries({ queryKey: ['estadisticas'] });
   queryClient.invalidateQueries({ queryKey: ['graficos'] });
   queryClient.invalidateQueries({ queryKey: ['priorizacion'] });
+  // RF-22: cada importación (y el restablecer) cambia lo que se puede deshacer.
+  queryClient.invalidateQueries({ queryKey: CLAVE_IMPORTACIONES });
 }
 
 // Mapeo flexible de columnas: se llama apenas se elige el archivo, antes de
@@ -55,5 +59,24 @@ export function useReiniciarDataset() {
 export function useConvertirUrlAExcel() {
   return useMutation({
     mutationFn: (url: string) => datasetService.convertirUrlAExcel(url)
+  });
+}
+
+// RF-22 (M-03): las últimas importaciones del catálogo que se pueden deshacer.
+export function useImportacionesDeshacibles() {
+  return useQuery({
+    queryKey: CLAVE_IMPORTACIONES,
+    queryFn: () => datasetService.listarImportaciones()
+  });
+}
+
+// Deshacer cambia el catálogo como una importación: mismas queries a
+// invalidar.
+export function useDeshacerImportacion() {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: (importacionId: number) => datasetService.deshacerImportacion(importacionId),
+    onSuccess: () => invalidarDependientesDelCatalogo(queryClient)
   });
 }

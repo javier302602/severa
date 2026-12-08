@@ -55,7 +55,10 @@ export class ImportarDatasetConAuditoria {
     // despojar la query string ANTES de pasar este valor.
     origenLink?: string
   ): Promise<ResumenImportacion> {
-    const resumen = await this.usecase.ejecutar(resultado, analistaId);
+    // RF-22: el origen con que la importación aparece entre las que se pueden
+    // deshacer. Sin archivo ni link, la única vía que queda es la API de NVD
+    // (SincronizarConApiNvd).
+    const resumen = await this.usecase.ejecutar(resultado, analistaId, nombreArchivoOriginal ?? origenLink ?? 'API de NVD');
 
     const detalle = `${resumen.importados} importados, ${resumen.rechazados} rechazados`
       + (nombreArchivoOriginal ? ` (archivo: ${nombreArchivoOriginal})` : '')

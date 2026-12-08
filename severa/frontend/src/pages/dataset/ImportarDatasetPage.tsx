@@ -1,12 +1,19 @@
 import { useState, type ChangeEvent, type FormEvent } from 'react';
-import { useDetectarColumnas, useImportarDataset, useImportarDatasetDesdeUrl, useReiniciarDataset } from '../../hooks/useDataset';
+import {
+  useDeshacerImportacion,
+  useDetectarColumnas,
+  useImportacionesDeshacibles,
+  useImportarDataset,
+  useImportarDatasetDesdeUrl,
+  useReiniciarDataset
+} from '../../hooks/useDataset';
 import { MensajeError } from '../../components/ui/MensajeError';
 import { Spinner } from '../../components/ui/Spinner';
 import { ComoSeLeyoElArchivo } from '../../components/ui/ComoSeLeyoElArchivo';
 import { ConfirmModal } from '../../components/ui/ConfirmModal';
 import { mensajeDeError } from '../../utils/mensajeDeError';
 import { descargarArchivo } from '../../utils/descargarArchivo';
-import type { MapeoColumnas, ResumenImportacion } from '../../api/datasetService';
+import type { CambiosEnElCatalogo, ImportacionDelCatalogo, MapeoColumnas, ResumenImportacion } from '../../api/datasetService';
 import { TEXTO_AYUDA_LINK_DATASET } from '../../constants/textosImportacion';
 
 const MIME_XLSX = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
@@ -80,6 +87,7 @@ function ResumenDeImportacion({ resumen }: { resumen: ResumenImportacion }) {
         <p className="font-medium text-green-800 dark:text-green-300">
           Importación completa: {resumen.importados} importados, {resumen.rechazados} rechazados.
         </p>
+        {resumen.cambiosEnElCatalogo && <CambiosDeLaImportacion cambios={resumen.cambiosEnElCatalogo} />}
         {resumen.errores.length > 0 && (
           <ul className="mt-2 list-disc space-y-1 pl-5 text-sm text-green-900 dark:text-green-400">
             {resumen.errores.map((error, indice) => (
@@ -164,6 +172,144 @@ function SelectorDeMapeo({
   );
 }
 
+// RF-22 (M-03): fecha y origen de una importación, como se muestran en toda
+// la pantalla.
+function describirImportacion({ fecha, origen }: { fecha: string; origen: string }): string {
+  return `la del ${new Date(fecha).toLocaleString()} (${origen})`;
+}
+
+// RF-22: lo que la importación cambió en el catálogo, y si por ocupar un
+// lugar alguna anterior dejó de poder deshacerse.
+function CambiosDeLaImportacion({ cambios }: { cambios: CambiosEnElCatalogo }) {
+  if (cambios.importacionId === null) {
+    return (
+      <p className="mt-2 text-sm text-green-900 dark:text-green-400">
+        No cambió nada en tu catálogo: no ocupa un lugar entre las importaciones que podés deshacer.
+      </p>
+    );
+  }
+  return (
+    <div className="mt-2 space-y-1 text-sm text-green-900 dark:text-green-400">
+      <p>
+        En tu catálogo: {cambios.agregadas} CVE nuevo(s) y {cambios.actualizadas} actualizado(s). Podés deshacerla más abajo.
+      </p>
+      {cambios.descartadas.map((descartada) => (
+        <p key={`${descartada.fecha}-${descartada.origen}`}>
+          Ya no se puede deshacer {describirImportacion(descartada)}.
+        </p>
+      ))}
+    </div>
+  );
+}
+
+// RF-22: aviso antes de importar, cuando ya hay tantas deshacibles como el
+// máximo (decisión de Angel: avisar antes de descartar la más vieja).
+function AvisoDeDescarte() {
+  const { data } = useImportacionesDeshacibles();
+  if (!data?.alImportarSeDescarta) return null;
+  return (
+    <p className="rounded-md border border-amber-200 bg-amber-50 px-4 py-2 text-sm text-amber-900 dark:border-amber-900/50 dark:bg-amber-950/30 dark:text-amber-300">
+      Ya tenés {data.maximo} importaciones que podés deshacer. Si esta importación cambia algo en tu catálogo,{' '}
+      {describirImportacion(data.alImportarSeDescarta)} deja de poder deshacerse.
+    </p>
+  );
+}
+
+// RF-22: las últimas importaciones, para deshacerlas. Deshacer una deshace
+// también las posteriores, de la más nueva a la más vieja; el estado y la
+// fecha de remediación que puso el analista se conservan.
+function ImportacionesDeshaciblesSection() {
+  const consulta = useImportacionesDeshacibles();
+  const mutacionDeshacer = useDeshacerImportacion();
+  const [aDeshacer, setADeshacer] = useState<ImportacionDelCatalogo | null>(null);
+
+  const importaciones = consulta.data?.importaciones ?? [];
+  const posicion = aDeshacer ? importaciones.findIndex((importacion) => importacion.id === aDeshacer.id) : -1;
+  const seDeshacen = posicion >= 0 ? importaciones.slice(0, posicion + 1) : [];
+
+  const onConfirmar = () => {
+    if (!aDeshacer) return;
+    mutacionDeshacer.mutate(aDeshacer.id, { onSettled: () => setADeshacer(null) });
+  };
+
+  const deshechas = mutacionDeshacer.data?.deshechas ?? [];
+
+  return (
+    <section className="space-y-3 rounded-lg border border-slate-200 bg-white p-6 shadow-sm dark:border-slate-700 dark:bg-slate-800">
+      <h2 className="text-base font-semibold text-slate-900 dark:text-slate-100">Importaciones que podés deshacer</h2>
+      <p className="text-sm text-slate-600 dark:text-slate-400">
+        Se guardan las {consulta.data?.maximo ?? 3} últimas que cambiaron algo en tu catálogo. Deshacer una deshace también las
+        posteriores. El estado y la fecha de remediación que pusiste se conservan.
+      </p>
+
+      {consulta.isPending && <Spinner etiqueta="Cargando importaciones…" />}
+      {consulta.isError && <MensajeError mensaje={mensajeDeError(consulta.error)} />}
+      {consulta.isSuccess && importaciones.length === 0 && (
+        <p className="text-sm text-slate-500 dark:text-slate-400">Todavía no hay importaciones para deshacer.</p>
+      )}
+      {importaciones.length > 0 && (
+        <ul className="divide-y divide-slate-200 dark:divide-slate-700">
+          {importaciones.map((importacion, indice) => (
+            <li key={importacion.id} className="flex flex-wrap items-center justify-between gap-2 py-2">
+              <div className="text-sm">
+                <p className="font-medium text-slate-800 dark:text-slate-200">{importacion.origen}</p>
+                <p className="text-xs text-slate-500 dark:text-slate-400">
+                  {new Date(importacion.fecha).toLocaleString()} · {importacion.agregadas} CVE nuevo(s), {importacion.actualizadas}{' '}
+                  actualizado(s)
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => {
+                  mutacionDeshacer.reset();
+                  setADeshacer(importacion);
+                }}
+                className="rounded-md bg-white px-3 py-1.5 text-sm font-medium text-slate-700 ring-1 ring-slate-300 hover:bg-slate-50 dark:bg-slate-800 dark:text-slate-200 dark:ring-slate-600 dark:hover:bg-slate-700"
+              >
+                {indice === 0 ? 'Deshacer esta' : 'Deshacer esta y las posteriores'}
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
+
+      {mutacionDeshacer.isError && <MensajeError mensaje={mensajeDeError(mutacionDeshacer.error)} />}
+      {mutacionDeshacer.isSuccess && (
+        <p className="rounded-md border border-green-200 bg-green-50 px-4 py-2 text-sm text-green-800 dark:border-green-900/50 dark:bg-green-950/30 dark:text-green-300">
+          Se deshicieron {deshechas.length} importación(es): {deshechas.reduce((total, d) => total + d.quitadas, 0)} CVE quitado(s) y{' '}
+          {deshechas.reduce((total, d) => total + d.restauradas, 0)} con sus valores anteriores.
+        </p>
+      )}
+
+      {aDeshacer && (
+        <ConfirmModal
+          titulo={seDeshacen.length > 1 ? `¿Deshacer ${seDeshacen.length} importaciones?` : '¿Deshacer esta importación?'}
+          mensaje={
+            <>
+              <span className="block">Se deshacen, de la más nueva a la más vieja:</span>
+              <ul className="my-2 list-disc pl-5">
+                {seDeshacen.map((importacion) => (
+                  <li key={importacion.id}>
+                    {importacion.origen} ({new Date(importacion.fecha).toLocaleString()})
+                  </li>
+                ))}
+              </ul>
+              <span className="block">
+                Los CVE que agregaron se quitan y los que actualizaron vuelven a sus valores anteriores. El estado y la fecha de
+                remediación que pusiste se conservan.
+              </span>
+            </>
+          }
+          textoConfirmar="Sí, deshacer"
+          confirmando={mutacionDeshacer.isPending}
+          onConfirmar={onConfirmar}
+          onCancelar={() => setADeshacer(null)}
+        />
+      )}
+    </section>
+  );
+}
+
 // "Restablecer datos": solo visible para administradores — el chequeo real
 // es del backend (requiereRol('administrador'), DatasetController.ts); esto
 // es puramente cosmético, para no mostrarle a un analista normal un botón
@@ -204,7 +350,7 @@ function RestablecerDatosSection() {
       {mostrarModal && (
         <ConfirmModal
           titulo="¿Restablecer tus datos?"
-          mensaje="Esto eliminará permanentemente TUS vulnerabilidades cargadas. No afecta a otros usuarios. Esta acción no se puede deshacer. ¿Confirmás?"
+          mensaje="Esto eliminará permanentemente TUS vulnerabilidades cargadas. No afecta a otros usuarios. Las importaciones que podías deshacer también se borran. Esta acción no se puede deshacer. ¿Confirmás?"
           textoConfirmar="Sí, eliminar todo lo mío"
           confirmando={mutacionReiniciar.isPending}
           onConfirmar={onConfirmar}
@@ -275,6 +421,8 @@ export function ImportarDatasetPage() {
           Subí un archivo .xlsx/.xls (máx. 5 MB), o pegá un link a un dataset público (máx. 1 GB).
         </p>
       </div>
+
+      <AvisoDeDescarte />
 
       <div className="flex gap-2">
         <button type="button" onClick={() => setModo('archivo')} className={claseDePestana(modo === 'archivo')}>
@@ -347,6 +495,8 @@ export function ImportarDatasetPage() {
           {mutacionUrl.isSuccess && <ResumenDeImportacion resumen={mutacionUrl.data} />}
         </>
       )}
+
+      <ImportacionesDeshaciblesSection />
 
       <RestablecerDatosSection />
     </div>

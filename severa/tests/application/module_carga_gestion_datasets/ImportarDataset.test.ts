@@ -1,4 +1,5 @@
 import * as XLSX from 'xlsx';
+import { ImportacionesDelCatalogoRepositoryEnMemoria } from '../../dobles/ImportacionesDelCatalogoRepositoryEnMemoria';
 import { ImportarDataset } from '../../../src/application/usecases/module_carga_gestion_datasets/ImportarDataset';
 import { VulnerabilidadRepository } from '../../../src/application/ports/out/persistencia/repositorios/VulnerabilidadRepository';
 import { Vulnerabilidad } from '../../../src/domain/entities/Vulnerabilidad';
@@ -27,7 +28,7 @@ describe('ImportarDataset', () => {
       eliminarTodas: jest.fn().mockResolvedValue(0)
     };
 
-    const usecase = new ImportarDataset(repo);
+    const usecase = new ImportarDataset(repo, new ImportacionesDelCatalogoRepositoryEnMemoria());
     const resultado = await usecase.ejecutar(
       {
         importables: [
@@ -45,7 +46,7 @@ describe('ImportarDataset', () => {
     expect(resultado.importados).toBe(1);
     expect(resultado.rechazados).toBe(1);
     expect(resultado.errores).toContain('CVSS fuera de rango');
-    expect(repo.guardarLote).toHaveBeenCalledWith([expect.objectContaining({ analistaId: 'analista-1' })]);
+    expect(repo.guardarLote).toHaveBeenCalledWith([expect.objectContaining({ analistaId: 'analista-1' })], expect.any(Number));
 
     // Excel de descartados (2026-07-18): se genera automáticamente cuando
     // hay al menos una fila rechazada, con las columnas originales +
@@ -77,7 +78,7 @@ describe('ImportarDataset', () => {
       buscarConFiltros: jest.fn().mockResolvedValue([]),
       eliminarTodas: jest.fn().mockResolvedValue(0)
     };
-    const usecase = new ImportarDataset(repo);
+    const usecase = new ImportarDataset(repo, new ImportacionesDelCatalogoRepositoryEnMemoria());
 
     const resultado = await usecase.ejecutar({ importables: [], rechazadas: [] }, 'analista-1');
 
@@ -119,7 +120,7 @@ describe('ImportarDataset', () => {
       fuente: 'excel'
     }));
 
-    const usecase = new ImportarDataset(repo);
+    const usecase = new ImportarDataset(repo, new ImportacionesDelCatalogoRepositoryEnMemoria());
     const resultado = await usecase.ejecutar({ importables, rechazadas: [] }, 'analista-1');
 
     expect(resultado.importados).toBe(TOTAL_FILAS);

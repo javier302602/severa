@@ -1,4 +1,5 @@
 import { Pool } from 'pg';
+import { PostgresImportacionesDelCatalogoRepository } from '../../src/infrastructure/adapters/out/persistencia/repositorios/PostgresImportacionesDelCatalogoRepository';
 import { PostgresVulnerabilidadRepository } from '../../src/infrastructure/adapters/out/persistencia/repositorios/PostgresVulnerabilidadRepository';
 import { Vulnerabilidad } from '../../src/domain/entities/Vulnerabilidad';
 import { IdentificadorCVE } from '../../src/domain/shared/value-objects/IdentificadorCVE';
@@ -222,7 +223,7 @@ describe('PostgresVulnerabilidadRepository — integración real (Sprint 16 + mi
     // "Pendiente" y null.
     test('reimportar un CVE ya remediado (ImportarDataset → guardarLote) actualiza los datos del archivo y conserva el estado y la fecha de remediación', async () => {
       const cve = CVES_DE_LOTE[2];
-      const importar = new ImportarDataset(repository);
+      const importar = new ImportarDataset(repository, new PostgresImportacionesDelCatalogoRepository(pool));
       const fila = (cvss: number, software: string) => ({
         vulnerabilidad: new Vulnerabilidad('902', new IdentificadorCVE(cve), new CvssScore(cvss), software, new TipoAccesoValue('No'), 30, software, 'XSS'),
         fuente: 'reimportacion.csv'

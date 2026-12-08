@@ -7,6 +7,7 @@ import { randomUUID } from 'crypto';
 import { container } from '../../../../../../config/container';
 import { MapeoColumnas } from '../../../../../out/dataset/parsers/LectorExcelDataset';
 import { sanearNombreDeArchivo } from '../../../shared/sanearNombreDeArchivo';
+import { ImportacionNoEncontradaError } from '../../../../../../../domain/errors/ImportacionNoEncontradaError';
 
 // RF-17/RF-24: separado de VulnerabilidadController (M-09, priorización y
 // framework de clasificación configurable — ver sección V del doc de
@@ -194,6 +195,33 @@ datasetRouter.delete('/dataset/reiniciar', async (req, res) => {
   const analistaId = req.analistaAutenticado!.id;
   const resumen = await container.reiniciarDatasetUseCase.ejecutar(analistaId);
   res.json(resumen);
+});
+
+// RF-22 (M-03): las últimas importaciones del catálogo que se pueden
+// deshacer, con cuántos CVE agregó y actualizó cada una, y cuál dejaría de
+// poder deshacerse con la próxima importación (el aviso previo).
+datasetRouter.get('/dataset/importaciones', async (req, res) => {
+  res.json(await container.listarImportacionesDeshaciblesUseCase.ejecutar(req.analistaAutenticado!.id));
+});
+
+// Deshace esa importación y todas las posteriores, de la más nueva a la más
+// vieja. El estado y la fecha de remediación se conservan. 404 si no es una
+// importación del analista que todavía se pueda deshacer.
+datasetRouter.post('/dataset/importaciones/:importacionId/deshacer', async (req, res) => {
+  const importacionId = Number(req.params.importacionId);
+  if (!Number.isSafeInteger(importacionId) || importacionId <= 0) {
+    res.status(400).json({ error: 'Identificador de importación inválido' });
+    return;
+  }
+  try {
+    res.json(await container.deshacerImportacionesUseCase.ejecutar(req.analistaAutenticado!.id, importacionId));
+  } catch (error) {
+    if (error instanceof ImportacionNoEncontradaError) {
+      res.status(404).json({ error: error.message });
+      return;
+    }
+    throw error;
+  }
 });
 
 // Sección Informes: "convertir link a Excel" — mismas reglas de seguridad
