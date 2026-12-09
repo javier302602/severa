@@ -10,6 +10,9 @@ import { DiagnosticoColumna } from '../../../../domain/services/data-cleaning/Ca
 import { ResumenColumna } from '../../../../domain/services/descriptive-statistics/EstadisticasDescriptivasGenerico';
 import { AnalisisUnivariado } from '../../../../domain/services/descriptive-statistics/AnalisisUnivariadoGenerico';
 import { MatrizCorrelacion } from '../../../../domain/services/descriptive-statistics/CorrelacionGenerico';
+import type { ModeloAjustado, ResultadoDeModelo, TipoDeModelo } from '../../../../domain/services/prediction/ModelosDeRegresion';
+import type { DatosDeGraficosDePrediccion } from '../../../../domain/services/prediction/GraficosDePrediccion';
+import type { PrediccionHecha } from '../dataset/SesionAnalisisStore';
 import { ResultadoDeteccionOutliers } from '../../../../domain/services/data-cleaning/DeteccionOutliersGenerico';
 
 export interface ResumenEstadisticoInforme {
@@ -196,12 +199,30 @@ export interface ClasificacionEnInforme {
   primeros: Array<{ puesto: number; fila: number; valor: number; nivel: string; clave?: string }>;
 }
 
+// M-16 (RF-129): el modelo que eligió el analista en esta sesión, vuelto a
+// ajustar con los mismos datos, y las predicciones que hizo con él.
+export interface PrediccionEnInforme {
+  objetivo: string;
+  predictoras: string[];
+  n: number;
+  descartados: number;
+  modelo: ModeloAjustado;
+  // Solo con una predictora: los cinco modelos de la tabla comparativa.
+  comparacion: ResultadoDeModelo[] | null;
+  sugerido: TipoDeModelo | null;
+  correlacion: number | null;
+  predicciones: PrediccionHecha[];
+  graficos: DatosDeGraficosDePrediccion;
+}
+
 export interface DatosInformeDataset {
   // Ausente cuando la sesión no está asociada a un dataset guardado (sesiones
   // anteriores al versionado): en ese caso los datos son los importados.
   procedencia?: ProcedenciaDeDatasetEnInforme;
   // Ausente si el analista no definió una escala numérica (RF-139).
   clasificacion?: ClasificacionEnInforme;
+  // Ausente si el analista no eligió un modelo de predicción (M-16).
+  prediccion?: PrediccionEnInforme;
   generadoEn: Date;
   generadoPara: string;
   totalFilas: number;

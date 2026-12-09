@@ -6,6 +6,7 @@ function storeFalso(datos: ReturnType<SesionAnalisisStore['obtener']>): jest.Moc
   return {
     crear: jest.fn(),
     actualizarTiposCorregidos: jest.fn().mockReturnValue(true),
+    actualizarPrediccion: jest.fn().mockReturnValue(true),
     obtener: jest.fn().mockReturnValue(datos)
   };
 }

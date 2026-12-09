@@ -246,9 +246,21 @@ export interface PuntoDispersion {
   y: number;
 }
 
+// M-16 (secciones 6 y 7 del material académico): `curva` reemplaza la recta
+// de tendencia por la del modelo elegido; `lineaEnY` traza una horizontal
+// (y = 0 en el gráfico de residuos estandarizados) y la incluye en el eje.
+export interface OpcionesDispersion {
+  curva?: PuntoDispersion[];
+  lineaEnY?: number;
+}
+
 export interface GeometriaDispersion {
   puntos: Array<{ cx: number; cy: number }>;
   lineaTendencia?: Segmento;
+  // M-16: la curva ajustada (en lugar de la recta de tendencia) y la línea
+  // horizontal del gráfico de residuos.
+  curva?: Array<{ cx: number; cy: number }>;
+  lineaHorizontal?: Segmento;
   marcasEjeX?: MarcasDeEje;
   marcasEjeY?: MarcasDeEje;
   area: AreaDeTrazado;
@@ -294,7 +306,7 @@ function muestraDePuntos(puntos: PuntoDispersion[], limite: number): PuntoDisper
   return [...new Set(indices)].map((indice) => puntos[indice]);
 }
 
-export function calcularGeometriaDispersion(puntos: PuntoDispersion[], lienzo: Lienzo): GeometriaDispersion {
+export function calcularGeometriaDispersion(puntos: PuntoDispersion[], lienzo: Lienzo, opciones: OpcionesDispersion = {}): GeometriaDispersion {
   const area = areaDeTrazado(lienzo);
 
   if (puntos.length === 0) {
@@ -302,7 +314,7 @@ export function calcularGeometriaDispersion(puntos: PuntoDispersion[], lienzo: L
   }
 
   const xs = puntos.map((punto) => punto.x);
-  const ys = puntos.map((punto) => punto.y);
+  const ys = [...puntos, ...(opciones.curva ?? [])].map((punto) => punto.y).concat(opciones.lineaEnY === undefined ? [] : [opciones.lineaEnY]);
   const minX = minimoDe(xs);
   const maxX = maximoDe(xs);
   const minY = minimoDe(ys);
@@ -317,7 +329,7 @@ export function calcularGeometriaDispersion(puntos: PuntoDispersion[], lienzo: L
 
   const puntosPosicionados = muestraDePuntos(puntos, LIMITE_PUNTOS_RENDERIZADOS).map((punto) => ({ cx: escalaX(punto.x), cy: escalaY(punto.y) }));
 
-  const regresion = regresionLineal(puntos);
+  const regresion = opciones.curva || opciones.lineaEnY !== undefined ? null : regresionLineal(puntos);
   const lineaTendencia = regresion
     ? {
         x1: escalaX(minX),
@@ -327,7 +339,13 @@ export function calcularGeometriaDispersion(puntos: PuntoDispersion[], lienzo: L
       }
     : undefined;
 
-  return { puntos: puntosPosicionados, lineaTendencia, marcasEjeX, marcasEjeY, area };
+  const curva = opciones.curva?.map((punto) => ({ cx: escalaX(punto.x), cy: escalaY(punto.y) }));
+  const lineaHorizontal =
+    opciones.lineaEnY === undefined
+      ? undefined
+      : { x1: area.x, y1: escalaY(opciones.lineaEnY), x2: area.x + area.ancho, y2: escalaY(opciones.lineaEnY) };
+
+  return { puntos: puntosPosicionados, lineaTendencia, curva, lineaHorizontal, marcasEjeX, marcasEjeY, area };
 }
 
 // --- Pastel (pie) ---

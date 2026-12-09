@@ -29,6 +29,7 @@ function storeFalso(datos: ReturnType<SesionAnalisisStore['obtener']>): jest.Moc
   return {
     crear: jest.fn(),
     actualizarTiposCorregidos: jest.fn().mockReturnValue(true),
+    actualizarPrediccion: jest.fn().mockReturnValue(true),
     obtener: jest.fn().mockReturnValue(datos)
   };
 }
@@ -266,5 +267,32 @@ describe('GenerarInformeDataset — clasificación resumida (RF-139)', () => {
     await informe.ejecutar('analista-A', sesionId, 'pdf');
 
     expect(datos()).not.toHaveProperty('clasificacion');
+  });
+});
+
+describe('GenerarInformeDataset — predicción (M-16, RF-129)', () => {
+  test('con un modelo elegido y predicciones hechas, el informe lleva la predicción; sin modelo, no', async () => {
+    const store = new SesionAnalisisStoreEnMemoria();
+    const gerador = geradorDeInformesFalso();
+    const informe = new GenerarInformeDataset(store, gerador, analistaRepositoryFalso(), new DatasetGenericoRepositoryEnMemoria());
+    const filas = [1, 1.6, 2, 2.5, 3, 3.5].map((x, i) => ({ X: x, Y: [1, 2, 2.5, 3, 3.5, 4][i] }));
+    const sesionId = store.crear('analista-A', { columnas: ['X', 'Y'], filas });
+
+    await informe.ejecutar('analista-A', sesionId, 'pdf');
+    store.actualizarPrediccion('analista-A', sesionId, {
+      objetivo: 'Y',
+      predictoras: ['X'],
+      modelo: 'lineal',
+      predicciones: [{ valores: [2.2], yEstimado: 2.589, extrapolacion: false }]
+    });
+    await informe.ejecutar('analista-A', sesionId, 'pdf');
+
+    const [sinModelo, conModelo] = gerador.generarInformeEnFormato.mock.calls.map(([solicitado]) => solicitado.datos);
+    expect(sinModelo).not.toHaveProperty('prediccion');
+    const prediccion = (conModelo as { prediccion?: { modelo: { tipo: string }; n: number; comparacion: unknown[]; predicciones: unknown[] } }).prediccion;
+    expect(prediccion?.modelo.tipo).toBe('lineal');
+    expect(prediccion?.n).toBe(6);
+    expect(prediccion?.comparacion).toHaveLength(5);
+    expect(prediccion?.predicciones).toHaveLength(1);
   });
 });

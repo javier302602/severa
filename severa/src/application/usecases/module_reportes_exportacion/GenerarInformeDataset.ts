@@ -7,7 +7,8 @@ import {
   OpcionesDeInforme,
   OperacionDeLimpiezaEnInforme,
   ProcedenciaDeDatasetEnInforme,
-  ClasificacionEnInforme
+  ClasificacionEnInforme,
+  PrediccionEnInforme
 } from '../../ports/out/reportes/GeneradorDeInformes';
 import { DatasetGenericoRepository } from '../../ports/out/persistencia/repositorios/DatasetGenericoRepository';
 import { versionesEnElCamino } from '../../../domain/services/data-cleaning/LinajeDeVersiones';
@@ -17,6 +18,9 @@ import { SesionAnalisisNoEncontradaError } from '../../../domain/errors/SesionAn
 import { resolverNombreAnalistaParaInforme } from '../../utils/ResolverNombreAnalistaParaInforme';
 import { DatasetGenerico } from '../../../domain/entities/DatasetGenerico';
 import { clasificarYOrdenar } from '../../../domain/services/classification/ClasificadorDeRiesgoGenerico';
+import { ajustarComparacion, ajustarElegido } from '../module_prediccion_modelado/CasosDeUsoDePrediccion';
+import { datosDeGraficosDePrediccion } from '../../../domain/services/prediction/GraficosDePrediccion';
+import { DatosDataset } from '../../ports/out/dataset/SesionAnalisisStore';
 
 // RF-139: cuántos puestos del ranking van al informe (el resto, en pantalla).
 export const PUESTOS_DEL_RANKING_EN_INFORME = 10;
@@ -41,11 +45,12 @@ export class GenerarInformeDataset implements GenerarInformeDatasetUseCase {
     const dataset = datosSesion.datasetId ? await this.datasetGenericoRepository.buscarPorId(datosSesion.datasetId, analistaId) : null;
     const procedencia = dataset ? await this.resolverProcedencia(analistaId, dataset) : undefined;
     const clasificacion = dataset ? resumirClasificacion(dataset, datosSesion.filas) : undefined;
+    const prediccion = resumirPrediccion(datosSesion);
 
     return this.geradorDeInformes.generarInformeEnFormato(
       {
         pipeline: 'generico',
-        datos: { ...datos, ...(procedencia ? { procedencia } : {}), ...(clasificacion ? { clasificacion } : {}) }
+        datos: { ...datos, ...(procedencia ? { procedencia } : {}), ...(clasificacion ? { clasificacion } : {}), ...(prediccion ? { prediccion } : {}) }
       },
       formato,
       opciones
@@ -122,6 +127,32 @@ function resumirClasificacion(dataset: DatasetGenerico, filas: Record<string, un
       ...(dataset.columnaClave ? { clave: String(puesto.valores[dataset.columnaClave] ?? '') } : {})
     }))
   };
+}
+
+// M-16 (RF-129): el modelo elegido se vuelve a ajustar con los datos de la
+// sesión (es determinista). Si ya no se puede (p. ej. se corrigió el tipo de
+// una predictora), el informe sale sin esa parte.
+function resumirPrediccion(datos: DatosDataset): PrediccionEnInforme | undefined {
+  const elegido = datos.prediccion;
+  if (!elegido) return undefined;
+  try {
+    const comparacion = ajustarComparacion(datos, elegido);
+    const modelo = ajustarElegido(datos, elegido);
+    return {
+      objetivo: elegido.objetivo,
+      predictoras: elegido.predictoras,
+      n: comparacion.n,
+      descartados: comparacion.descartados,
+      modelo,
+      comparacion: elegido.predictoras.length === 1 ? comparacion.modelos : null,
+      sugerido: comparacion.sugerido,
+      correlacion: comparacion.correlacion,
+      predicciones: elegido.predicciones,
+      graficos: datosDeGraficosDePrediccion(modelo, comparacion.x, comparacion.y)
+    };
+  } catch {
+    return undefined;
+  }
 }
 
 function esOperacionDeLimpieza(operacion: string): boolean {

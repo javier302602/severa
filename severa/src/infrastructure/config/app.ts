@@ -29,6 +29,7 @@ import { analisisDatasetInformeRouter } from '../adapters/in/http/modules/module
 import { escalaDeClasificacionRouter } from '../adapters/in/http/modules/module_priorizacion_clasificacion/controllers/EscalaDeClasificacionController';
 import { plantillasDeAnalisisRouter } from '../adapters/in/http/modules/module_perfil_analista/controllers/PlantillasDeAnalisisController';
 import { analisisDatasetVariablesRouter } from '../adapters/in/http/modules/module_deteccion_variables/controllers/AnalisisDatasetVariablesController';
+import { prediccionRouter } from '../adapters/in/http/modules/module_prediccion_modelado/controllers/PrediccionController';
 import { analisisDatasetLimpiezaRouter } from '../adapters/in/http/modules/module_limpieza_calidad_datos/controllers/AnalisisDatasetLimpiezaController';
 import { analisisDatasetVersionesRouter } from '../adapters/in/http/modules/module_carga_gestion_datasets/controllers/AnalisisDatasetVersionesController';
 import { analisisDatasetHistogramaTiempoRouter } from '../adapters/in/http/modules/module_visualizacion_grafica/controllers/AnalisisDatasetHistogramaTiempoController';
@@ -110,6 +111,8 @@ export function createApp(): express.Express {
   // M-14/M-15 Ronda 2 y RF-136: variables (serie de tiempo, variable
   // objetivo, corrección de tipo), limpieza con bitácora, y versiones.
   app.use(analisisDatasetVariablesRouter);
+  // M-16 (RF-124 a RF-129).
+  app.use(prediccionRouter);
   app.use(analisisDatasetLimpiezaRouter);
   app.use(analisisDatasetVersionesRouter);
   // RF-12 (M-02): plantillas de análisis sobre esas mismas sesiones.

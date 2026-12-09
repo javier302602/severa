@@ -1,5 +1,5 @@
 import { randomUUID } from 'crypto';
-import { DatosDataset, SesionAnalisisStore } from '../../../../application/ports/out/dataset/SesionAnalisisStore';
+import { DatosDataset, SesionAnalisisStore, PrediccionDeSesion } from '../../../../application/ports/out/dataset/SesionAnalisisStore';
 import { CorreccionesDeTipo } from '../../../../domain/services/variable-detection/DetectorDeTipoDeColumna';
 
 // Mejora 4 (Análisis de Datos General) — Fase 3. Guarda en memoria del
@@ -83,6 +83,15 @@ export class SesionAnalisisStoreEnMemoria implements SesionAnalisisStore {
     // Objeto nuevo en vez de mutar `datos`: quien haya leído la sesión antes
     // conserva exactamente lo que leyó.
     entrada.datos = { ...entrada.datos, tiposCorregidos: { ...tiposCorregidos } };
+    return true;
+  }
+
+  actualizarPrediccion(analistaId: string, sesionId: string, prediccion: PrediccionDeSesion | undefined): boolean {
+    if (!this.obtener(analistaId, sesionId)) {
+      return false;
+    }
+    const entrada = this.sesiones.get(sesionId) as EntradaSesion;
+    entrada.datos = { ...entrada.datos, prediccion };
     return true;
   }
 

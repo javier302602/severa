@@ -202,7 +202,7 @@ describe('InformeUniversalRF130 — Pasada 2-A (RF-130)', () => {
     });
   });
 
-  describe('secciones bloqueadas por M-16 (15/16) — idénticas en ambos pipelines', () => {
+  describe('secciones 15/16 (M-16) sin modelo elegido', () => {
     test('no explotan en ningún pipeline', async () => {
       const bufferCvss = await renderizarInformeUniversal(await contextoCvss());
       const bufferGenerico = await renderizarInformeUniversal(contextoGenerico());

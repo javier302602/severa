@@ -1,4 +1,12 @@
-import { generarFigurasDeInformeCvss, generarFigurasDeInformeDataset } from './RasterizadorDeGraficosWord';
+import { generarFigurasDeInformeCvss, generarFigurasDeInformeDataset, generarFigurasDePrediccion } from './RasterizadorDeGraficosWord';
+import {
+  LIMITACIONES_DE_PREDICCION,
+  NOTA_T_LINEALIZADO,
+  TEXTO_PREDICCION_CVSS,
+  TEXTO_SIN_MODELO,
+  narrarSeccionEvaluacion,
+  narrarSeccionPrediccion
+} from './NarrativaDePrediccion';
 import { DatosInforme, DatosInformeDataset } from '../../../../application/ports/out/reportes/GeneradorDeInformes';
 import { MAPEO_PLANTILLA_UNIVERSAL_RF130, REFERENCIAS_DE_SECCION_RF130 } from '../../../../domain/services/reportes/MapeoPlantillaUniversalRF130';
 import {
@@ -549,22 +557,54 @@ function seccionAnalisisInferencialCvss(datos: DatosInforme): BloqueDeInforme[] 
 }
 
 // ---------------------------------------------------------------------
-// 15. Predicción — compartida por los dos pipelines (M-16 está bloqueado sin
-// importar qué tipo de dataset se cargó), igual que en el PDF.
+// 15/16. Predicción y Evaluación de modelos (M-16, RF-129). El catálogo CVSS
+// no tiene modelos: la predicción se hace sobre un dataset.
 // ---------------------------------------------------------------------
 function seccionPrediccionCvss(): BloqueDeInforme[] {
+  return [texto(TEXTO_PREDICCION_CVSS)];
+}
+
+function seccionEvaluacionDeModelosCvss(): BloqueDeInforme[] {
+  return [texto(TEXTO_PREDICCION_CVSS)];
+}
+
+async function seccionPrediccionGenerico(datos: DatosInformeDataset): Promise<BloqueDeInforme[]> {
+  if (!datos.prediccion) return [texto(TEXTO_SIN_MODELO)];
+  const narrada = narrarSeccionPrediccion(datos.prediccion);
+  const { dispersion } = await generarFigurasDePrediccion(datos.prediccion);
   return [
-    etiquetaTipo('Pendiente'),
-    texto('M-16 (Predicción y Modelado) está pendiente de material académico antes de implementar o sugerir cualquier método (ver IMotorPrediccion.ts).')
+    etiquetaTipo('Predictivo'),
+    texto(narrada.variables),
+    texto(narrada.metodo),
+    texto(narrada.ecuacion),
+    texto(narrada.registros),
+    texto(narrada.rangos),
+    ...(dispersion ? [figura(dispersion)] : []),
+    subtitulo('Predicciones'),
+    narrada.predicciones ? tabla(narrada.predicciones.encabezados, narrada.predicciones.filas) : texto(narrada.sinPredicciones)
   ];
 }
 
-// ---------------------------------------------------------------------
-// 16. Evaluación de modelos — misma dependencia que Predicción, también
-// compartida por los dos pipelines.
-// ---------------------------------------------------------------------
-function seccionEvaluacionDeModelosCvss(): BloqueDeInforme[] {
-  return [etiquetaTipo('Pendiente'), texto('Misma dependencia que la sección de Predicción — no hay modelos que evaluar sin M-16.')];
+async function seccionEvaluacionDeModelosGenerico(datos: DatosInformeDataset): Promise<BloqueDeInforme[]> {
+  if (!datos.prediccion) return [texto(TEXTO_SIN_MODELO)];
+  const narrada = narrarSeccionEvaluacion(datos.prediccion);
+  const { residuos } = await generarFigurasDePrediccion(datos.prediccion);
+  return [
+    etiquetaTipo('Predictivo'),
+    ...(narrada.comparacion
+      ? [subtitulo('Tabla comparativa de modelos'), tabla(narrada.comparacion.encabezados, narrada.comparacion.filas), texto(narrada.eleccion!)]
+      : []),
+    subtitulo('Parámetros estimados'),
+    tabla(narrada.coeficientes.encabezados, narrada.coeficientes.filas),
+    texto(NOTA_T_LINEALIZADO),
+    subtitulo('Métricas del modelo'),
+    tabla(narrada.metricas.encabezados, narrada.metricas.filas),
+    figura(residuos),
+    subtitulo('Interpretación'),
+    ...narrada.interpretacion.map((linea) => vineta(linea)),
+    subtitulo('Limitaciones'),
+    ...LIMITACIONES_DE_PREDICCION.map((linea) => vineta(linea))
+  ];
 }
 
 // ---------------------------------------------------------------------
@@ -1130,8 +1170,8 @@ const SECCIONES_GENERICO: Partial<Record<number, (datos: DatosInformeDataset) =>
   12: seccionVisualizacionesGenerico,
   13: seccionRelacionesEntreVariablesGenerico,
   14: seccionAnalisisInferencialGenerico,
-  15: seccionPrediccionCvss,
-  16: seccionEvaluacionDeModelosCvss,
+  15: seccionPrediccionGenerico,
+  16: seccionEvaluacionDeModelosGenerico,
   17: seccionInterpretacionGenerico,
   18: seccionConclusionesGenerico,
   19: seccionRecomendacionesGenerico,

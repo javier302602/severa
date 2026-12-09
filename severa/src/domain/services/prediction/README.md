@@ -1,5 +1,9 @@
-# domain/services/prediction (M-16) 🔒
+# M-16 (Predicción y Modelado)
 
-M-16 está bloqueado — pendiente de material académico. No implementar ni sugerir un método hasta recibirlo.
+Desbloqueado con el material académico `docs/material/Material_academico_M16_SIADE.pdf` (RF-127): es la única fuente de métodos permitidos.
 
-El stub del puerto de salida (`IMotorPrediccion`) ya existe en `application/ports/out/prediccion/`, con su implementación stub en `infrastructure/adapters/out/prediccion/MotorPrediccionBloqueado.ts`. Esta carpeta (lógica de dominio pura) queda reservada para cuando exista un algoritmo de predicción real que documentar aquí.
+- Dominio: `src/domain/services/prediction/` — MCO matricial b = (X'X)⁻¹X'Y (`MinimosCuadrados.ts`), los seis modelos del material (`ModelosDeRegresion.ts`), aptitud y selección de variables (`AptitudParaPrediccion.ts`), distribuciones t y F para los p-valores (`DistribucionesTyF.ts`).
+- Casos de uso: `src/application/usecases/module_prediccion_modelado/CasosDeUsoDePrediccion.ts`.
+- HTTP: `PrediccionController.ts`, rutas `/analisis-datos/:sesionId/prediccion…`.
+
+No se agrega ningún método que no esté en el material (ni logística, ni árboles, ni KNN, ni ARIMA, ni librerías de machine learning).

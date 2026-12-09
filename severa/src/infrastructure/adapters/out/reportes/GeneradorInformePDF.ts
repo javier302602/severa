@@ -520,14 +520,15 @@ function dibujarDistribucionDeDatos(doc: PDFKit.PDFDocument, datos: DatosInforme
 // "Inferencial" — decisión confirmada: sigue siendo una comparación
 // descriptiva de medias SIN prueba de hipótesis formal, ver el "Fundamento
 // estadístico"/caveat de cada uso más abajo, la etiqueta cambia de nombre
-// pero no de naturaleza) y cuál está deliberadamente pendiente (M-16 sigue
-// bloqueado, ver IMotorPrediccion.ts — "Pendiente" para no omitir en
-// silencio la ausencia de análisis predictivo, mismo criterio que RF-130).
-type TipoDeAnalisis = 'Descriptivo' | 'Inferencial' | 'Pendiente';
+// pero no de naturaleza) y cuál está deliberadamente pendiente ("Pendiente" para no omitir en silencio un análisis que no se
+// hizo, mismo criterio que RF-130). "Predictivo": la regresión de M-16.
+type TipoDeAnalisis = 'Descriptivo' | 'Inferencial' | 'Predictivo' | 'Pendiente';
 
 const COLOR_ETIQUETA_TIPO_ANALISIS: Record<TipoDeAnalisis, string> = {
   Descriptivo: '#0369a1',
   Inferencial: '#7c3aed',
+  // M-16 (secciones 15 y 16 del informe).
+  Predictivo: '#0f766e',
   Pendiente: '#64748b'
 };
 

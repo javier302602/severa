@@ -1,4 +1,5 @@
 import { CorreccionesDeTipo } from '../../../../domain/services/variable-detection/DetectorDeTipoDeColumna';
+import { TipoDeModelo } from '../../../../domain/services/prediction/ModelosDeRegresion';
 
 // Mejora 4 (Análisis de Datos General) — Fase 3. Forma deliberadamente
 // idéntica a ResultadoLecturaGenerica (LectorDatasetGenerico.ts) pero
@@ -20,6 +21,23 @@ export interface DatosDataset {
   // RF-111: tipos de variable fijados a mano por el analista. Todos los
   // análisis de la sesión los reciben (ver resolverTipoColumna).
   tiposCorregidos?: CorreccionesDeTipo;
+  // M-16 (RF-127 a RF-129): el modelo que eligió el analista y las
+  // predicciones que hizo con él, para el informe (secciones 15 y 16). Vive
+  // lo que vive la sesión; el modelo se vuelve a ajustar al leerlo.
+  prediccion?: PrediccionDeSesion;
+}
+
+export interface PrediccionHecha {
+  valores: number[];
+  yEstimado: number;
+  extrapolacion: boolean;
+}
+
+export interface PrediccionDeSesion {
+  objetivo: string;
+  predictoras: string[];
+  modelo: TipoDeModelo;
+  predicciones: PrediccionHecha[];
 }
 
 // `crear` nunca recibe ni expone quién es el dueño de la sesión más allá de
@@ -40,4 +58,7 @@ export interface SesionAnalisisStore {
   // una sesión que se puede cambiar: columnas y filas no tienen forma de
   // modificarse — limpiar un dataset crea una sesión nueva (RF-137).
   actualizarTiposCorregidos(analistaId: string, sesionId: string, tiposCorregidos: CorreccionesDeTipo): boolean;
+  // M-16: reemplaza (o con undefined, quita) el modelo elegido y sus
+  // predicciones. false en los mismos casos que actualizarTiposCorregidos.
+  actualizarPrediccion(analistaId: string, sesionId: string, prediccion: PrediccionDeSesion | undefined): boolean;
 }

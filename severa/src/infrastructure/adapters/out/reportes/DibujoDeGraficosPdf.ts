@@ -10,6 +10,7 @@ import {
   type DatoBarra,
   type ResumenCincoNumeros,
   type PuntoDispersion,
+  type OpcionesDispersion,
   type Lienzo,
   type MarcasDeEje,
   type AreaDeTrazado
@@ -412,14 +413,15 @@ function dibujarUnBoxplot(
 export function dibujarDispersion(
   doc: PDFKit.PDFDocument,
   puntos: PuntoDispersion[],
-  correlacion: number,
-  opciones: OpcionesGrafico
+  correlacion: number | null,
+  opciones: OpcionesGrafico,
+  extras: OpcionesDispersion = {}
 ): number {
   const y0 = dibujarTitulo(doc, doc.y, opciones.titulo);
   const alto = opciones.alto ?? ALTO_GRAFICO_POR_DEFECTO;
   const lienzo: Lienzo = { ancho: anchoDisponible(doc), alto, margen: { arriba: y0 - doc.y + 10, abajo: 30, izquierda: 55, derecha: 20 } };
   const offsetY = doc.y;
-  const geometria = calcularGeometriaDispersion(puntos, lienzo);
+  const geometria = calcularGeometriaDispersion(puntos, lienzo, extras);
 
   const x0 = origenX(doc);
 
@@ -439,6 +441,16 @@ export function dibujarDispersion(
       .stroke();
   }
 
+  if (geometria.curva && geometria.curva.length > 1) {
+    doc.strokeColor(COLOR_LINEA_MEDIA).lineWidth(1.5).moveTo(x0 + geometria.curva[0].cx, offsetY + geometria.curva[0].cy);
+    geometria.curva.slice(1).forEach((punto) => doc.lineTo(x0 + punto.cx, offsetY + punto.cy));
+    doc.stroke();
+  }
+  if (geometria.lineaHorizontal) {
+    const { x1, y1, x2, y2 } = geometria.lineaHorizontal;
+    doc.strokeColor(COLOR_LINEA_MEDIA).lineWidth(1).dash(4, { space: 3 }).moveTo(x0 + x1, offsetY + y1).lineTo(x0 + x2, offsetY + y2).stroke().undash();
+  }
+
   const areaAbs = { x: x0 + geometria.area.x, y: offsetY + geometria.area.y, ancho: geometria.area.ancho, alto: geometria.area.alto };
   dibujarEjes(doc, areaAbs, areaAbs.y);
   if (geometria.marcasEjeX && geometria.marcasEjeY) {
@@ -448,7 +460,9 @@ export function dibujarDispersion(
   dibujarEtiquetasEjes(doc, opciones.etiquetaEjeX, opciones.etiquetaEjeY, areaAbs);
 
   const yFinal = offsetY + lienzo.alto;
-  doc.fontSize(7).fillColor(COLOR_TEXTO_SECUNDARIO).font('Helvetica').text(`Correlación de Pearson = ${correlacion.toFixed(3)}`, doc.page.margins.left, yFinal + 22);
+  if (correlacion !== null) {
+    doc.fontSize(7).fillColor(COLOR_TEXTO_SECUNDARIO).font('Helvetica').text(`Correlación de Pearson = ${correlacion.toFixed(3)}`, doc.page.margins.left, yFinal + 22);
+  }
 
   return finalizar(doc, yFinal + 34);
 }

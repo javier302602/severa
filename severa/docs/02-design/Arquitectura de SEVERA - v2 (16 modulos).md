@@ -77,7 +77,7 @@ severa/
     │   │       ├── graphics/                                 # generación de gráficos (M-07), YA NO contiene
     │   │       │                                              # plugin-contracts (ver sección VI: eso no era
     │   │       │                                              # sobre gráficos, era sobre fuentes de datos)
-    │   │       ├── prediccion/                                # M-16, 🔒 bloqueado — contrato IMotorPrediccion
+    │   │       ├── prediccion/                                # M-16, desbloqueado (ver docs/material/Material_academico_M16_SIADE.pdf)
     │   │       │                                              # pendiente de definir junto al material académico
     │   │       ├── notificaciones/
     │   │       ├── reportes/                                  # generación de informes PDF/Word (M-10)

@@ -7,14 +7,14 @@
 // cubre cuál de las 20 secciones de RF-130, y qué falta.
 //
 // Verificado por MapeoPlantillaUniversalRF130.test.ts: para cada entrada con
-// estado distinto de 'no-existe'/'bloqueada-por-M16', el test lee como texto
+// estado distinto de 'no-existe', el test lee como texto
 // GeneradorInformePDF.ts (donde sigue viviendo el CVSS completo y RF-82,
 // código vivo sin tocar) e InformeUniversalRF130.ts (donde vive el pipeline
 // genérico desde el cutover de RF-130, Pasada 2-C) y confirma que los
 // títulos citados en `cubiertaPor` existen literalmente en al menos uno de
 // los dos — si alguien renombra una sección sin actualizar este mapeo, el
 // test lo detecta.
-export type EstadoSeccionRF130 = 'cubierta' | 'parcial' | 'no-existe' | 'bloqueada-por-M16';
+export type EstadoSeccionRF130 = 'cubierta' | 'parcial' | 'no-existe';
 
 export interface MapeoSeccionRF130 {
   numero: number;
@@ -124,16 +124,16 @@ export const MAPEO_PLANTILLA_UNIVERSAL_RF130: MapeoSeccionRF130[] = [
   {
     numero: 15,
     nombreRF130: 'Predicción',
-    estado: 'bloqueada-por-M16',
-    cubiertaPor: [],
-    nota: 'M-16 (Predicción y Modelado) está explícitamente bloqueado en el código (ver IMotorPrediccion.ts): "pendiente de material académico, no implementar ni sugerir un método hasta recibirlo". Esta sección de RF-130 no puede tener contenido real hasta que M-16 se desbloquee.'
+    estado: 'parcial',
+    cubiertaPor: ['Predicciones'],
+    nota: 'M-16 (RF-129), desbloqueado con el material académico: en el informe genérico, el modelo que eligió el analista (variables, método y ecuación, n y descartados, dispersión con la curva ajustada y las predicciones con su marca de extrapolación). El informe CVSS no tiene modelos: la predicción se hace sobre un dataset.'
   },
   {
     numero: 16,
     nombreRF130: 'Evaluación de modelos',
-    estado: 'bloqueada-por-M16',
-    cubiertaPor: [],
-    nota: 'Misma dependencia que la sección 15 — no hay modelos que evaluar sin M-16.'
+    estado: 'parcial',
+    cubiertaPor: ['Tabla comparativa de modelos', 'Parámetros estimados'],
+    nota: 'M-16 (RF-128/RF-129): tabla comparativa, parámetros con t y p, R², R² ajustado, error estándar residual, ECM, F global, residuos estandarizados, interpretación y limitaciones fijas. Solo en el informe genérico, como la sección 15.'
   },
   {
     numero: 17,

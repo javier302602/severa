@@ -10,6 +10,7 @@ import {
   type DatoBarra,
   type ResumenCincoNumeros,
   type PuntoDispersion,
+  type OpcionesDispersion,
   type Lienzo,
   type MarcasDeEje,
   type AreaDeTrazado
@@ -361,8 +362,14 @@ export function dibujarBoxplot(resumen: ResumenCincoNumeros, opciones: OpcionesG
   );
 }
 
-export function dibujarDispersion(puntos: PuntoDispersion[], correlacion: number, opciones: OpcionesGraficoSvg): string {
-  const geometria = calcularGeometriaDispersion(puntos, LIENZO_POR_DEFECTO);
+// `correlacion` null: sin la leyenda de Pearson (el gráfico de residuos).
+export function dibujarDispersion(
+  puntos: PuntoDispersion[],
+  correlacion: number | null,
+  opciones: OpcionesGraficoSvg,
+  extras: OpcionesDispersion = {}
+): string {
+  const geometria = calcularGeometriaDispersion(puntos, LIENZO_POR_DEFECTO, extras);
 
   const circulos = geometria.puntos
     .map((punto) => `<circle cx="${punto.cx.toFixed(1)}" cy="${punto.cy.toFixed(1)}" r="2.5" fill="${COLOR_BARRA_PRIMARIA}" />`)
@@ -372,10 +379,21 @@ export function dibujarDispersion(puntos: PuntoDispersion[], correlacion: number
     ? `<line x1="${geometria.lineaTendencia.x1.toFixed(1)}" y1="${geometria.lineaTendencia.y1.toFixed(1)}" x2="${geometria.lineaTendencia.x2.toFixed(1)}" y2="${geometria.lineaTendencia.y2.toFixed(1)}" stroke="${COLOR_LINEA_MEDIA}" stroke-width="1.5" />`
     : '';
 
-  const etiquetaCorrelacion = texto(8, ALTO - 6, `Correlación de Pearson = ${correlacion.toFixed(3)}`, {
-    tamano: 7,
-    color: COLOR_TEXTO_SECUNDARIO
-  });
+  const curva =
+    geometria.curva && geometria.curva.length > 1
+      ? `<polyline points="${geometria.curva.map((punto) => `${punto.cx.toFixed(1)},${punto.cy.toFixed(1)}`).join(' ')}" fill="none" stroke="${COLOR_LINEA_MEDIA}" stroke-width="1.5" />`
+      : '';
+  const lineaHorizontal = geometria.lineaHorizontal
+    ? `<line x1="${geometria.lineaHorizontal.x1.toFixed(1)}" y1="${geometria.lineaHorizontal.y1.toFixed(1)}" x2="${geometria.lineaHorizontal.x2.toFixed(1)}" y2="${geometria.lineaHorizontal.y2.toFixed(1)}" stroke="${COLOR_LINEA_MEDIA}" stroke-width="1" stroke-dasharray="4 3" />`
+    : '';
+
+  const etiquetaCorrelacion = 
+    correlacion === null
+      ? ''
+      : texto(8, ALTO - 6, `Correlación de Pearson = ${correlacion.toFixed(3)}`, {
+          tamano: 7,
+          color: COLOR_TEXTO_SECUNDARIO
+        });
 
   // Bug real reportado con capturas: la dispersión tenía nombre de eje
   // ("CVSS Score" / "Días para parche") pero ninguna marca numérica — sin
@@ -391,6 +409,8 @@ export function dibujarDispersion(puntos: PuntoDispersion[], correlacion: number
       etiquetasEjes(opciones.etiquetaEjeX, opciones.etiquetaEjeY, geometria.area) +
       circulos +
       lineaTendencia +
+      curva +
+      lineaHorizontal +
       etiquetaCorrelacion
   );
 }

@@ -17,7 +17,16 @@ import {
   completarIndice,
   numerarPaginas
 } from './LayoutInformePdf';
-import { dibujarHistograma, dibujarHeatmap } from './DibujoDeGraficosPdf';
+import { dibujarHistograma, dibujarHeatmap, dibujarDispersion } from './DibujoDeGraficosPdf';
+import { TITULO_FIGURA_DISPERSION_PREDICCION, TITULO_FIGURA_RESIDUOS_PREDICCION } from './RasterizadorDeGraficosWord';
+import {
+  LIMITACIONES_DE_PREDICCION,
+  NOTA_T_LINEALIZADO,
+  TEXTO_PREDICCION_CVSS,
+  TEXTO_SIN_MODELO,
+  narrarSeccionEvaluacion,
+  narrarSeccionPrediccion
+} from './NarrativaDePrediccion';
 import {
   construirDefinicionesGraficos,
   ENCABEZADOS_REGISTROS_PDF,
@@ -946,25 +955,44 @@ function dibujarSeccionAnalisisInferencial(doc: PDFKit.PDFDocument, contexto: Co
 }
 
 // ---------------------------------------------------------------------
-// 15/16. Predicción / Evaluación de modelos — mismo motivo en ambos
-// pipelines (M-16 bloqueado, no depende del tipo de dataset cargado): badge
-// 'Pendiente' de TipoDeAnalisis (no dibujarSeccionNoAplicable — este eje es
-// "va a existir cuando se desbloquee M-16", no "nunca va a aplicar").
-// Contenido idéntico en las dos ramas del switch a propósito: se mantiene el
-// chequeo de exhaustividad por consistencia con el resto de las funciones de
-// sección, aunque acá no cambie nada entre pipelines.
+// 15/16. Predicción y Evaluación de modelos (M-16, RF-129): el modelo que
+// eligió el analista en Análisis de Datos › Predicción, con la narrativa
+// compartida con Word (NarrativaDePrediccion.ts). El catálogo CVSS no tiene
+// modelos.
 // ---------------------------------------------------------------------
+function vinetaPdf(doc: PDFKit.PDFDocument, linea: string): void {
+  doc.fontSize(9).fillColor('#334155').font('Times-Roman').text(`•  ${linea}`, { align: 'justify' });
+  doc.moveDown(0.3);
+}
+
 function dibujarSeccionPrediccion(doc: PDFKit.PDFDocument, contexto: ContextoInformeUniversal): void {
   switch (contexto.pipeline) {
     case 'cvss':
-    case 'generico':
-      dibujarEtiquetaTipoAnalisis(doc, 'Pendiente');
-      parrafo(
-        doc,
-        'M-16 (Predicción y Modelado) está pendiente de material académico antes de implementar o sugerir cualquier ' +
-          'método (ver IMotorPrediccion.ts).'
-      );
+      parrafo(doc, TEXTO_PREDICCION_CVSS);
       return;
+    case 'generico': {
+      const prediccion = contexto.datos.prediccion;
+      if (!prediccion) {
+        parrafo(doc, TEXTO_SIN_MODELO);
+        return;
+      }
+      const narrada = narrarSeccionPrediccion(prediccion);
+      dibujarEtiquetaTipoAnalisis(doc, 'Predictivo');
+      [narrada.variables, narrada.metodo, narrada.ecuacion, narrada.registros, narrada.rangos].forEach((texto) => parrafo(doc, texto));
+      if (prediccion.graficos.dispersion) {
+        doc.y = dibujarDispersion(
+          doc,
+          prediccion.graficos.dispersion.puntos,
+          null,
+          { titulo: TITULO_FIGURA_DISPERSION_PREDICCION, etiquetaEjeX: prediccion.predictoras[0], etiquetaEjeY: prediccion.objetivo },
+          { curva: prediccion.graficos.dispersion.curva }
+        );
+      }
+      subseccion(doc, 'Predicciones');
+      if (narrada.predicciones) dibujarTabla(doc, narrada.predicciones.encabezados, narrada.predicciones.filas);
+      else parrafo(doc, narrada.sinPredicciones);
+      return;
+    }
     default: {
       const exhaustivo: never = contexto;
       throw new Error(`Pipeline no manejado: ${JSON.stringify(exhaustivo)}`);
@@ -975,10 +1003,39 @@ function dibujarSeccionPrediccion(doc: PDFKit.PDFDocument, contexto: ContextoInf
 function dibujarSeccionEvaluacionDeModelos(doc: PDFKit.PDFDocument, contexto: ContextoInformeUniversal): void {
   switch (contexto.pipeline) {
     case 'cvss':
-    case 'generico':
-      dibujarEtiquetaTipoAnalisis(doc, 'Pendiente');
-      parrafo(doc, 'Misma dependencia que la sección de Predicción — no hay modelos que evaluar sin M-16.');
+      parrafo(doc, TEXTO_PREDICCION_CVSS);
       return;
+    case 'generico': {
+      const prediccion = contexto.datos.prediccion;
+      if (!prediccion) {
+        parrafo(doc, TEXTO_SIN_MODELO);
+        return;
+      }
+      const narrada = narrarSeccionEvaluacion(prediccion);
+      dibujarEtiquetaTipoAnalisis(doc, 'Predictivo');
+      if (narrada.comparacion) {
+        subseccion(doc, 'Tabla comparativa de modelos');
+        dibujarTabla(doc, narrada.comparacion.encabezados, narrada.comparacion.filas);
+        parrafo(doc, narrada.eleccion!);
+      }
+      subseccion(doc, 'Parámetros estimados');
+      dibujarTabla(doc, narrada.coeficientes.encabezados, narrada.coeficientes.filas);
+      parrafo(doc, NOTA_T_LINEALIZADO);
+      subseccion(doc, 'Métricas del modelo');
+      dibujarTabla(doc, narrada.metricas.encabezados, narrada.metricas.filas);
+      doc.y = dibujarDispersion(
+        doc,
+        prediccion.graficos.residuos,
+        null,
+        { titulo: TITULO_FIGURA_RESIDUOS_PREDICCION, etiquetaEjeX: 'Valor ajustado', etiquetaEjeY: 'Residuo estandarizado' },
+        { lineaEnY: 0 }
+      );
+      subseccion(doc, 'Interpretación');
+      narrada.interpretacion.forEach((linea) => vinetaPdf(doc, linea));
+      subseccion(doc, 'Limitaciones');
+      LIMITACIONES_DE_PREDICCION.forEach((linea) => vinetaPdf(doc, linea));
+      return;
+    }
     default: {
       const exhaustivo: never = contexto;
       throw new Error(`Pipeline no manejado: ${JSON.stringify(exhaustivo)}`);

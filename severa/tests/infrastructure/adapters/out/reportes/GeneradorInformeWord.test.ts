@@ -273,8 +273,9 @@ describe('GeneradorInformeWord — Pasada 2-D, Paso 2 (RF-130, genérico)', () =
     datos.limitacionesConocidas.forEach((limitacion) => expect(textos).toContain(limitacion));
     // §19 Recomendaciones y la subsección Referencias de §20.
     expect(textos.filter((texto) => texto === 'No aplicable')).toHaveLength(2);
-    // §14, §15 y §16.
-    expect(textos.filter((texto) => texto === 'Pendiente')).toHaveLength(3);
+    // §14. §15 y §16 (M-16): sin modelo elegido, lo dicen.
+    expect(textos.filter((texto) => texto === 'Pendiente')).toHaveLength(1);
+    expect(textos.join(' | ')).toContain('No se eligió ningún modelo de predicción en esta sesión');
     // Contenido propio de CVSS que no debe filtrarse al genérico.
     expect(textos.join(' | ')).not.toContain('Ranking de urgencia de remediación');
   });

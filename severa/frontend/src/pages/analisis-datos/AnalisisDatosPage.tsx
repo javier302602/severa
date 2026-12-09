@@ -12,6 +12,7 @@ import { CorrelacionSeccion } from './CorrelacionSeccion';
 import { OutliersSeccion } from './OutliersSeccion';
 import { CalidadSeccion } from './CalidadSeccion';
 import { ClasificacionSeccion } from './ClasificacionSeccion';
+import { PrediccionSeccion } from './PrediccionSeccion';
 import { VariablesDelDataset } from './VariablesDelDataset';
 import { SerieDeTiempoSeccion } from './SerieDeTiempoSeccion';
 import { VariableObjetivoSeccion } from './VariableObjetivoSeccion';
@@ -47,6 +48,7 @@ const PESTANAS: Array<{ clave: Pestana; etiqueta: string; requiereDataset?: bool
   { clave: 'outliers', etiqueta: 'Valores atípicos' },
   { clave: 'calidad', etiqueta: 'Calidad' },
   { clave: 'serie', etiqueta: 'Serie de tiempo' },
+  { clave: 'prediccion', etiqueta: 'Predicción' },
   { clave: 'clasificacion', etiqueta: 'Clasificación', requiereDataset: true },
   { clave: 'objetivo', etiqueta: 'Variable objetivo', requiereDataset: true },
   { clave: 'limpieza', etiqueta: 'Valores faltantes', requiereDataset: true },
@@ -325,6 +327,7 @@ export function AnalisisDatosPage() {
               <CalidadSeccion sesionId={abierto.sesionId} columnas={abierto.diagnostico.columnas} onReiniciar={onReiniciar} />
             )}
             {pestanaActiva === 'serie' && <SerieDeTiempoSeccion sesionId={abierto.sesionId} onReiniciar={onReiniciar} />}
+            {pestanaActiva === 'prediccion' && <PrediccionSeccion sesionId={abierto.sesionId} onReiniciar={onReiniciar} />}
             {pestanaActiva === 'clasificacion' && datasetId && <ClasificacionSeccion datasetId={datasetId} />}
             {pestanaActiva === 'objetivo' && datasetId && <VariableObjetivoSeccion sesionId={abierto.sesionId} onReiniciar={onReiniciar} />}
             {pestanaActiva === 'limpieza' && datasetId && (

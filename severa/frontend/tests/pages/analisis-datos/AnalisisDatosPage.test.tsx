@@ -106,6 +106,7 @@ describe('AnalisisDatosPage', () => {
       'Valores atípicos',
       'Calidad',
       'Serie de tiempo',
+      'Predicción',
       'Clasificación',
       'Variable objetivo',
       'Valores faltantes',

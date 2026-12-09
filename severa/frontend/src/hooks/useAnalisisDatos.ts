@@ -8,6 +8,7 @@ import {
   type UmbralDeClasificacion
 } from '../api/analisisDatosService';
 import type { OpcionesDescargaDeInforme } from '../api/formatosDeInforme';
+import { prediccionService, type TipoDeModelo } from '../api/prediccionService';
 
 // Mejora 4 (Análisis de Datos General) — Fase 6. sesionId vive en el estado
 // del componente (AnalisisDatosPage), no en localStorage ni en la query key
@@ -294,4 +295,30 @@ export function useGuardarEscalaDeClasificacion(datasetId: string) {
       void queryClient.invalidateQueries({ queryKey: CLAVE_BITACORAS });
     }
   });
+}
+
+// M-16 (RF-124 a RF-129).
+export function useAptitudParaPrediccion(sesionId: string, objetivo: string | null) {
+  return useQuery({
+    queryKey: ['analisis-datos', sesionId, 'prediccion', objetivo],
+    queryFn: () => prediccionService.obtenerAptitud(sesionId, objetivo),
+    placeholderData: keepPreviousData
+  });
+}
+
+export function useAjustarModelos(sesionId: string) {
+  return useMutation({
+    mutationFn: ({ objetivo, predictoras }: { objetivo: string; predictoras: string[] }) => prediccionService.ajustarModelos(sesionId, objetivo, predictoras)
+  });
+}
+
+export function useElegirModelo(sesionId: string) {
+  return useMutation({
+    mutationFn: ({ objetivo, predictoras, modelo }: { objetivo: string; predictoras: string[]; modelo: TipoDeModelo }) =>
+      prediccionService.elegirModelo(sesionId, objetivo, predictoras, modelo)
+  });
+}
+
+export function usePredecir(sesionId: string) {
+  return useMutation({ mutationFn: (valores: number[]) => prediccionService.predecir(sesionId, valores) });
 }

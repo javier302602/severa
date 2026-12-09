@@ -133,3 +133,37 @@ export async function generarFigurasDeInformeDataset(datos: DatosInformeDataset)
 
   return Promise.all(pendientes);
 }
+
+// M-16 (RF-129): dispersión con la curva ajustada (solo con una predictora) y
+// residuos estandarizados frente a ajustados, con la línea en 0.
+export const TITULO_FIGURA_DISPERSION_PREDICCION = 'Dispersión con la curva ajustada';
+export const TITULO_FIGURA_RESIDUOS_PREDICCION = 'Residuos estandarizados frente a valores ajustados';
+
+export async function generarFigurasDePrediccion(
+  prediccion: NonNullable<DatosInformeDataset['prediccion']>
+): Promise<{ dispersion: FiguraInformeDataset | null; residuos: FiguraInformeDataset }> {
+  const { graficos, modelo } = prediccion;
+  const [dispersion, residuos] = await Promise.all([
+    graficos.dispersion
+      ? figuraDesdeSvg(
+          TITULO_FIGURA_DISPERSION_PREDICCION,
+          dibujarDispersion(
+            graficos.dispersion.puntos,
+            null,
+            { titulo: TITULO_FIGURA_DISPERSION_PREDICCION, etiquetaEjeX: modelo.predictoras[0], etiquetaEjeY: modelo.objetivo },
+            { curva: graficos.dispersion.curva }
+          )
+        )
+      : Promise.resolve(null),
+    figuraDesdeSvg(
+      TITULO_FIGURA_RESIDUOS_PREDICCION,
+      dibujarDispersion(
+        graficos.residuos,
+        null,
+        { titulo: TITULO_FIGURA_RESIDUOS_PREDICCION, etiquetaEjeX: 'Valor ajustado', etiquetaEjeY: 'Residuo estandarizado' },
+        { lineaEnY: 0 }
+      )
+    )
+  ]);
+  return { dispersion, residuos };
+}

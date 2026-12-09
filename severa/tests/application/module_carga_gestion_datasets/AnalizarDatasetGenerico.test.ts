@@ -48,6 +48,7 @@ describe('AnalizarDatasetGenerico — Mejora 4 (Análisis de Datos General) Fase
     const store: jest.Mocked<SesionAnalisisStore> = {
       crear: jest.fn().mockReturnValue('sesion-nueva-123'),
       actualizarTiposCorregidos: jest.fn().mockReturnValue(true),
+      actualizarPrediccion: jest.fn().mockReturnValue(true),
       obtener: jest.fn()
     };
     const datasetGenericoRepository = datasetGenericoRepositoryFalso();
@@ -72,6 +73,7 @@ describe('AnalizarDatasetGenerico — Mejora 4 (Análisis de Datos General) Fase
     const store: jest.Mocked<SesionAnalisisStore> = {
       crear: jest.fn().mockReturnValue('sesion-nueva-123'),
       actualizarTiposCorregidos: jest.fn().mockReturnValue(true),
+      actualizarPrediccion: jest.fn().mockReturnValue(true),
       obtener: jest.fn()
     };
     const datasetGenericoRepository = datasetGenericoRepositoryFalso();
@@ -117,6 +119,7 @@ describe('AnalizarDatasetGenerico — Mejora 4 (Análisis de Datos General) Fase
         return 'sesion-1';
       }),
       actualizarTiposCorregidos: jest.fn().mockReturnValue(true),
+      actualizarPrediccion: jest.fn().mockReturnValue(true),
       obtener: jest.fn()
     };
     const datasetGenericoRepository = datasetGenericoRepositoryFalso();
@@ -144,6 +147,7 @@ describe('AnalizarDatasetGenerico — Mejora 4 (Análisis de Datos General) Fase
     const store: jest.Mocked<SesionAnalisisStore> = {
       crear: jest.fn(),
       actualizarTiposCorregidos: jest.fn().mockReturnValue(true),
+      actualizarPrediccion: jest.fn().mockReturnValue(true),
       obtener: jest.fn()
     };
     const datasetGenericoRepository = datasetGenericoRepositoryFalso();
@@ -169,6 +173,7 @@ describe('AnalizarDatasetGenerico — Mejora 4 (Análisis de Datos General) Fase
     const store: jest.Mocked<SesionAnalisisStore> = {
       crear: jest.fn().mockReturnValue('sesion-nueva-123'),
       actualizarTiposCorregidos: jest.fn().mockReturnValue(true),
+      actualizarPrediccion: jest.fn().mockReturnValue(true),
       obtener: jest.fn()
     };
     const datasetGenericoRepository = datasetGenericoRepositoryFalso();
@@ -193,6 +198,7 @@ describe('AnalizarDatasetGenerico — Mejora 4 (Análisis de Datos General) Fase
     const store: jest.Mocked<SesionAnalisisStore> = {
       crear: jest.fn().mockReturnValue('sesion-nueva-123'),
       actualizarTiposCorregidos: jest.fn().mockReturnValue(true),
+      actualizarPrediccion: jest.fn().mockReturnValue(true),
       obtener: jest.fn()
     };
     const datasetGenericoRepository = datasetGenericoRepositoryFalso();
@@ -215,6 +221,7 @@ describe('AnalizarDatasetGenerico — Mejora 4 (Análisis de Datos General) Fase
     const store: jest.Mocked<SesionAnalisisStore> = {
       crear: jest.fn().mockReturnValue('sesion-nueva-123'),
       actualizarTiposCorregidos: jest.fn().mockReturnValue(true),
+      actualizarPrediccion: jest.fn().mockReturnValue(true),
       obtener: jest.fn()
     };
     const datasetGenericoRepository = datasetGenericoRepositoryFalso();
@@ -233,7 +240,7 @@ describe('AnalizarDatasetGenerico — serie de la carga (RF-22)', () => {
   function preparar() {
     const datasets = new DatasetGenericoRepositoryEnMemoria();
     const series = new SerieDeDatasetsRepositoryEnMemoria(datasets);
-    const store: SesionAnalisisStore = { crear: () => 'sesion', actualizarTiposCorregidos: () => true, obtener: () => undefined };
+    const store: SesionAnalisisStore = { crear: () => 'sesion', actualizarTiposCorregidos: () => true, actualizarPrediccion: () => true, obtener: () => undefined };
     const cargar = (nombre: string, columnas: string[], analista = 'analista-A') => {
       const lector = { leerArchivo: () => ({ columnas, filas: [Object.fromEntries(columnas.map((c) => [c, 1]))] }) };
       return new AnalizarDatasetGenerico(lector as unknown as LectorDatasetGenerico, store, datasets, series).ejecutar(

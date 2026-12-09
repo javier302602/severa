@@ -51,7 +51,7 @@ describe('MapeoPlantillaUniversalRF130', () => {
   });
 
   test.each(
-    MAPEO_PLANTILLA_UNIVERSAL_RF130.filter((entrada) => entrada.estado !== 'no-existe' && entrada.estado !== 'bloqueada-por-M16')
+    MAPEO_PLANTILLA_UNIVERSAL_RF130.filter((entrada) => entrada.estado !== 'no-existe')
   )('sección $numero ($nombreRF130): cada título citado en cubiertaPor existe literalmente en el código que redacta el informe', (entrada) => {
     expect(entrada.cubiertaPor.length).toBeGreaterThan(0);
     entrada.cubiertaPor.forEach((titulo) => {
@@ -59,25 +59,25 @@ describe('MapeoPlantillaUniversalRF130', () => {
     });
   });
 
-  test('las secciones "no-existe" y "bloqueada-por-M16" no citan ningún título (no hay nada que verificar contra el código)', () => {
+  test('las secciones "no-existe" no citan ningún título (no hay nada que verificar contra el código)', () => {
     MAPEO_PLANTILLA_UNIVERSAL_RF130.filter(
-      (entrada) => entrada.estado === 'no-existe' || entrada.estado === 'bloqueada-por-M16'
+      (entrada) => entrada.estado === 'no-existe'
     ).forEach((entrada) => {
       expect(entrada.cubiertaPor).toEqual([]);
     });
   });
 
-  test('predicción (15) y evaluación de modelos (16) están bloqueadas por M-16, con nota explicando por qué', () => {
+  test('M-16 desbloqueado: predicción (15) y evaluación de modelos (16) tienen contenido en el informe genérico', () => {
     const prediccion = MAPEO_PLANTILLA_UNIVERSAL_RF130.find((entrada) => entrada.numero === 15);
     const evaluacionModelos = MAPEO_PLANTILLA_UNIVERSAL_RF130.find((entrada) => entrada.numero === 16);
 
-    expect(prediccion?.estado).toBe('bloqueada-por-M16');
+    expect(prediccion?.estado).toBe('parcial');
     expect(prediccion?.nota).toBeTruthy();
-    expect(evaluacionModelos?.estado).toBe('bloqueada-por-M16');
+    expect(evaluacionModelos?.estado).toBe('parcial');
     expect(evaluacionModelos?.nota).toBeTruthy();
   });
 
-  test('toda entrada con estado "parcial" o "no-existe" o "bloqueada-por-M16" trae una nota explicando la limitación', () => {
+  test('toda entrada con estado "parcial" o "no-existe" trae una nota explicando la limitación', () => {
     MAPEO_PLANTILLA_UNIVERSAL_RF130.filter((entrada) => entrada.estado !== 'cubierta').forEach((entrada) => {
       expect(entrada.nota?.trim()).toBeTruthy();
     });

@@ -131,12 +131,12 @@ Backend nombra el caso de uso o servicio principal; test es el archivo de prueba
 | RF-121 | Imputación Automática Configurable | Must | `AplicarLimpiezaDeDataset` | Análisis de Datos › Limpieza | `VersionesDeDataset.test.ts` | cumple |  |
 | RF-122 | Notificación Única de Resumen de Limpieza | Must | `AplicarLimpiezaDeDataset` | Análisis de Datos › Limpieza | `VersionesDeDataset.test.ts` | cumple |  |
 | RF-123 | Trazabilidad y Bitácora de Limpieza de Datos | Must | `ConsultarBitacoraDeDataset` | Análisis de Datos › Versiones | `LimpiezaDeDataset.test.ts` | cumple |  |
-| RF-124 | Detección de Aptitud del Dataset para Predicción | Should | — | — | — | bloqueado | M-16 |
-| RF-125 | Selección de Variable Objetivo y Predictoras | Should | — | — | — | bloqueado | M-16 |
-| RF-126 | Identificación del Tipo de Problema de Predicción | Should | — | — | — | bloqueado | M-16 |
-| RF-127 | Selección de Método de Predicción según Material Académico Autorizado | Should | — | — | — | bloqueado | M-16 |
-| RF-128 | Evaluación y Métricas del Modelo | Should | — | — | — | bloqueado | M-16 |
-| RF-129 | Informe de Predicción con Interpretación y Limitaciones | Should | — | — | — | bloqueado | M-16 |
+| RF-124 | Detección de Aptitud del Dataset para Predicción | Should | `EvaluarAptitudParaPrediccion` | Análisis de Datos › Predicción (Aptitud) | `AptitudParaPrediccion.test.ts`, `PrediccionController.test.ts`, `PrediccionSeccion.test.tsx` | cumple | Las 3 condiciones de la secc. 3 del material, con aviso de muestra pequeña. |
+| RF-125 | Selección de Variable Objetivo y Predictoras | Should | `EvaluarAptitudParaPrediccion` | Análisis de Datos › Predicción (objetivo y predictoras) | `AptitudParaPrediccion.test.ts`, `CasosDeUsoDePrediccion.test.ts`, `PrediccionSeccion.test.tsx` | cumple | Sugiere la objetivo confirmada en RF-110; predictoras ordenadas por \ |
+| RF-126 | Identificación del Tipo de Problema de Predicción | Should | `EvaluarAptitudParaPrediccion` | Análisis de Datos › Predicción | `AptitudParaPrediccion.test.ts`, `PrediccionSeccion.test.tsx` | cumple | Numérica → regresión; categórica o fecha → "no disponible" con el texto del material. |
+| RF-127 | Selección de Método de Predicción según Material Académico Autorizado | Should | `AjustarModelosDePrediccion`, `ElegirModeloDePrediccion` | Análisis de Datos › Predicción (tabla comparativa) | `ModelosDeRegresion.test.ts` (casos A, B y C ±0,001), `PrediccionSeccion.test.tsx` | cumple | Solo los 6 modelos del material por MCO propio, b = (X'X)^-1 X'Y; "No aplicable" con motivo; sugiere mayor R² ajustado, elige el analista. |
+| RF-128 | Evaluación y Métricas del Modelo | Should | `AjustarModelosDePrediccion`, `PredecirConModelo` | Análisis de Datos › Predicción (detalle del modelo) | `ModelosDeRegresion.test.ts`, `PrediccionController.test.ts`, `PrediccionSeccion.test.tsx` | cumple | r, R², R² aj., EER, ECM en escala original, t/p por coeficiente, F global y residuos estandarizados. Predicción fuera de [mín, máx] → "Extrapolación: no fiable". |
+| RF-129 | Informe de Predicción con Interpretación y Limitaciones | Should | `GenerarInformeDataset` | Informe PDF/Word secciones 15 y 16 | `InformePrediccion.test.ts`, `GenerarInformeDataset.test.ts` | cumple | El modelo elegido vive en la sesión de análisis; el informe lo reajusta. Limitaciones fijas del material. |
 | RF-130 | Plantilla Universal de Informe (20 secciones) | Must | `GenerarInformeDataset` | Informes / Análisis de Datos | `GenerarInformeDataset.test.ts` | cumple |  |
 | RF-131 | Distinción de Análisis Descriptivo, Inferencial y Predictivo | Must | `GenerarInformeDataset` | Informes / Análisis de Datos | `GenerarInformeDataset.test.ts` | cumple |  |
 | RF-132 | Exportación de Informe en HTML | Should | `GenerarInformeDataset` | Informes / Análisis de Datos | `GenerarInformeDataset.test.ts` | cumple |  |
@@ -148,4 +148,4 @@ Backend nombra el caso de uso o servicio principal; test es el archivo de prueba
 | RF-138 | Bitácora de Auditoría de Operaciones sobre Datasets | Must | `ConsultarBitacoraDeDataset` | Análisis de Datos › Versiones | `LimpiezaDeDataset.test.ts` | cumple |  |
 | RF-139 | Configuración del Criterio de Clasificación y Priorización | Must | `ConfigurarCriterioDeClasificacion` | Perfil › Escala (catálogo); Análisis de Datos › Clasificación (genérico) | `ConsultarClasificacionDeDataset.test.ts`, `ClasificacionSeccion.test.tsx` | cumple | Genérico: columna numérica + escala con cortes y nombres (Bajo/Medio/Alto/Crítico por defecto); conteo por nivel y ranking en pantalla, resumidos en §18 del informe. |
 
-**Resumen:** 130 cumplen, 0 parciales, 0 no, 9 bloqueados (M-16 y RF-20/31/102).
+**Resumen:** 136 cumplen, 0 parciales, 0 no (ambos Could), 3 bloqueados.
